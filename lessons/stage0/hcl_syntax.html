@@ -77,7 +77,18 @@ Did you mean &quot;random_pet&quot;?
 <h2>Common mistakes</h2>
 <ul>
 <li>Quotes around a reference. Terraform then takes it as plain text.</li>
-<li>No quotes around text. Terraform then takes a word such as <code>analytics</code> as a reference and reports an error.</li>
+<li>No quotes around text. Terraform then takes the word as a reference. For <code>team = analytics</code>, <code>terraform validate</code> says:</li>
+</ul>
+<pre><code class="language-text">Error: Invalid reference
+
+  on main.tf line 2, in locals:
+   2:   team = analytics
+
+A reference to a resource type must be followed by at least one attribute
+access, specifying the resource name.
+</code></pre>
+<p>The message does not mention quotes. If the word is meant as text, write <code>team = "analytics"</code>.</p>
+<ul>
 <li><code>local</code> and <code>locals</code> mixed up. The block is <code>locals</code>. The reference is <code>local.&lt;name&gt;</code>.</li>
 </ul>
 <p>Press <code>n</code> to move on.</p>

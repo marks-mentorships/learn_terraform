@@ -192,7 +192,7 @@ One class, `TerraformVerifier`, key `terraform`, in `verifier/terraform.py`. It 
 | `config_refers` | an argument uses a reference, not a typed-in value; with lists, one of the arguments uses one of the references | the `configuration` part of the plan JSON |
 | `no_default` | a variable is declared and has no default | same |
 | `previous_state` | the state before the last change held this resource, with another value for `differs` | `terraform.tfstate.backup` |
-| `destroyed` | resources existed and are all gone | `terraform.tfstate` and its backup |
+| `destroyed` | resources existed, and Terraform destroyed them all; not when they were deleted by hand first | `terraform.tfstate` and its backup, and how far their `serial` numbers are apart |
 | `file` | a file (or folder) exists, has this text, matches, or is absent | |
 | `answer` | a `key = value` line in answers.txt is right; the value is fixed or read from the learner's state | |
 | `saved_plan` | a plan file holds exactly these actions | `terraform show -json FILE` |
@@ -289,7 +289,8 @@ Needs: Terraform.
 5. Two tabs: tab 1 runs `terraform-learn`; tab 2 works in `playground/<id>/`.
 6. `source ~/learn_terraform/env.sh` in every new second tab: what its three settings do (provider cache, no new-version notice, where Docker listens).
 7. `x` rebuilds a playground folder. In Stages 4 to 9 it also removes that exercise's own containers or buckets.
-8. `terraform init` needs the internet each time, even when the providers are cached: it asks registry.terraform.io for the list. Checks work offline.
+8. `terraform init` needs the internet each time, even when the providers are cached: it asks registry.terraform.io for the list. Checks work offline. The first init writes the lock file.
+9. `terraform fmt` lines up the spaces, before and after. The next exercise checks it.
 
 **Drawing.** Two terminal tabs side by side: the course (l, v, n) and playground/first_file with init, plan, apply. An arrow from both to one box ".providers, shared".
 
@@ -312,7 +313,8 @@ Needs: Terraform.
 #      cd ~/learn_terraform/playground/download_providers
 #      terraform init
 #    This downloads about 200 MB, once. Later exercises reuse the files.
-# 3. Press v in the course tab.
+# 3. terraform fmt           It lines up the spaces in this file. The check asks for it.
+# 4. In the course tab, type v and press Enter.
 
 terraform {
   required_version = ">= 1.11.0, < 2.0.0"
@@ -361,6 +363,7 @@ terraform {
    source ~/learn_terraform/env.sh
    rm -rf .terraform
    terraform init
+   terraform fmt
    ```
 
    The `rm` line only matters if you ran init before without `env.sh`. It does no harm otherwise.
@@ -572,10 +575,10 @@ changed_in_place =
 # The address of the resource that is destroyed and not created again, such as aws_s3_bucket.logs
 destroyed_for_good =
 
-# The address of the bucket that is destroyed and created again
+# The address of the bucket that is destroyed and created again, in the same form
 replaced_bucket =
 
-# The one argument of that bucket that forces the replacement
+# The one argument of that bucket that forces the replacement. Only its name, such as tags
 forced_by =
 
 # Is it safe to apply this plan to a bucket full of data? (yes or no)
@@ -678,7 +681,7 @@ resource "local_file" "bookings" {
 # 2. terraform plan -destroy      It lists what would go.
 # 3. terraform destroy            Type yes.
 # 4. ls scratch, and terraform state list. Both are empty now, or say that nothing is there.
-# Do not delete the files by hand. The check reads what Terraform did.
+# Do not delete the files by hand. The check reads in the state what Terraform did.
 
 resource "local_file" "sample" {
   filename = "scratch/sample.csv"
@@ -699,7 +702,7 @@ resource "local_file" "notes" {
 
 **Untouched scaffold fails:** there is no state at all, which is not the same as an empty state.
 
-**Also fails.** Deleting the files by hand: the state still lists them.
+**Also fails.** Deleting the files by hand: the state still lists them. Deleting one or both by hand and then `terraform destroy`: Terraform destroys fewer than two.
 
 **Hints.**
 
@@ -1416,6 +1419,7 @@ locals {
 #      volume_name      docker_volume.data.name
 #      container_path   "/var/lib/postgresql"
 # 3. terraform init, terraform apply
+#    If apply says "container failed to be in healthy state", read:  docker logs tf-warehouse
 # 4. Load three bookings:
 #      docker exec -i tf-warehouse psql -U postgres < bookings.sql
 # 5. Replace the container on purpose:
@@ -1452,11 +1456,11 @@ resource "docker_container" "warehouse" {
 
 **Solution.** docker_volume.data and a volumes block, apply, load, apply -replace. Run: `tests/solutions/warehouse_volume.sh`.
 
-**Check.** docker_container.warehouse volumes uses docker_volume.data.name (`config_refers`); the three bookings are there (`docker_exec`); a new container found the old data (`docker_logs`); the volume is mounted (`docker_inspect`); nothing left to change (`clean_plan`).
+**Check.** docker_container.warehouse volumes uses docker_volume.data.name (`config_refers`); the volume is mounted (`docker_inspect`); the three bookings are there (`docker_exec`); a new container found the old data (`docker_logs`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** the container uses an unnamed volume and has no table.
 
-**Also fails.** Not replacing the container: its log shows that it made a new database, not that it found one.
+**Also fails.** Not replacing the container: its log shows that it made a new database, not that it found one. The old path /var/lib/postgresql/data: the container stops, and apply gives up after a minute.
 
 **Hints.**
 
@@ -2038,7 +2042,7 @@ resource "aws_s3_bucket" "lake" {
 
 **Solution.** Two resources that refer to aws_s3_bucket.lake.id. Run: `tests/solutions/secure_the_bucket.sh`.
 
-**Check.** versioning is on (`aws`); public access is blocked (`aws`); aws_s3_bucket_versioning.lake bucket uses aws_s3_bucket.lake.id (`config_refers`); aws_s3_bucket_public_access_block.lake bucket uses aws_s3_bucket.lake.id (`config_refers`); nothing left to change (`clean_plan`).
+**Check.** versioning is on (`aws`); public access is blocked (`aws`); aws_s3_bucket_versioning.lake bucket refers to aws_s3_bucket.lake (`config_refers`); aws_s3_bucket_public_access_block.lake bucket refers to aws_s3_bucket.lake (`config_refers`); both take `.id` or `.bucket`; nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** versioning is off, and the two resources are not in the code. (LocalStack reports the public access block as on for every new bucket, as AWS does, so that check alone would pass.)
 

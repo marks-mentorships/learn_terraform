@@ -7,8 +7,8 @@ questions:
     options:
       a: "You write the end result, and Terraform works out the steps"
       b: "You write each step, and Terraform runs them from top to bottom"
-      c: "You must declare who approved a change before Terraform runs it"
-      d: "You click in a web console, and Terraform writes down each of your clicks"
+      c: "You declare who approved each change"
+      d: "You click in a console, and Terraform records it"
     answer: a
     explanation: |
       A configuration says what must exist. Terraform compares that with what it has built and decides what to create, change or destroy.
@@ -19,9 +19,9 @@ questions:
     type: multiple_choice
     prompt: "Which one is the list of changes that Terraform would make, before it makes them?"
     options:
-      a: "The provider, a downloaded plugin"
+      a: "The provider"
       b: "The plan"
-      c: "The state, Terraform's memory file"
+      c: "The state"
       d: "The resource"
     answer: b
     explanation: |
@@ -33,10 +33,10 @@ questions:
     type: multiple_choice
     prompt: "A bucket was clicked together in a web console in 2019. Why is it hard to make the same one again?"
     options:
-      a: "A web console can create each bucket name only one time, even after you delete it"
-      b: "Buckets made in a console cannot be read by any tool, only by the console"
+      a: "A console can use each bucket name only once"
+      b: "Only the console can read such a bucket"
       c: "Nothing records which settings were chosen"
-      d: "Cloud providers delete the settings of a bucket after one year"
+      d: "Cloud providers delete bucket settings after one year"
     answer: c
     explanation: |
       Clicking leaves no file that says what was chosen. With infrastructure as code, the file is that record and you can apply it again.
@@ -50,7 +50,7 @@ questions:
       a: "`resource`, the block type"
       b: "`random_pet`, the first label"
       c: "`random`, the provider"
-      d: "`lake`"
+      d: "`lake`, the second label"
     answer: d
     explanation: |
       `resource` is the block type, `random_pet` is the resource type, and `lake` is the name you chose. The address is `random_pet.lake`.
@@ -77,7 +77,7 @@ questions:
     options:
       a: "`fmt` fixes both problems, and `validate` only counts the files it read"
       b: "`validate` fixes the spaces, and `fmt` reports the wrong type"
-      c: "`fmt` fixes the spaces, `validate` reports the type"
+      c: "`fmt` fixes the spaces, and `validate` reports the wrong type"
       d: "Both report the two problems, and neither changes the file"
     answer: c
     explanation: |
@@ -89,9 +89,9 @@ questions:
     type: multiple_choice
     prompt: "What does `terraform init` do in a new folder like the ones in this stage?"
     options:
-      a: "It creates the resources that are written in the `.tf` files"
-      b: "It writes a first `main.tf` with an example resource in it for you to edit"
-      c: "It deletes the state so that you start again from nothing"
+      a: "It creates the resources in the `.tf` files"
+      b: "It writes a first `main.tf` with an example resource"
+      c: "It deletes the state, so you start from nothing"
       d: "It gets the providers and writes the lock file"
     answer: d
     explanation: |

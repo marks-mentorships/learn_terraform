@@ -5,7 +5,7 @@
 # 2. terraform plan -destroy      It lists what would go.
 # 3. terraform destroy            Type yes.
 # 4. ls scratch, and terraform state list. Both are empty now, or say that nothing is there.
-# Do not delete the files by hand. The check reads what Terraform did.
+# Do not delete the files by hand. The check reads in the state what Terraform did.
 
 resource "local_file" "sample" {
   filename = "scratch/sample.csv"

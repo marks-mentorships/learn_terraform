@@ -6,6 +6,7 @@
 #      volume_name      docker_volume.data.name
 #      container_path   "/var/lib/postgresql"
 # 3. terraform init, terraform apply
+#    If apply says "container failed to be in healthy state", read:  docker logs tf-warehouse
 # 4. Load three bookings:
 #      docker exec -i tf-warehouse psql -U postgres < bookings.sql
 # 5. Replace the container on purpose:

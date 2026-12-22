@@ -36,7 +36,7 @@ You do not need Docker before Stage 4. You set it up in the Docker course. Keep 
 
 You work with two tabs.
 
-- **Tab 1** runs the course, `terraform-learn`. There you press `l` to read a lesson, `v` to check your work and `n` to go on.
+- **Tab 1** runs the course, `terraform-learn`. There you press `l` to read a lesson, `v` to check your work and `n` to go on. Press Enter after each key.
 - **Tab 2** is where you run Terraform. Each exercise has its own folder, `playground/<id>/`. `<id>` is the name of the exercise, such as `first_file`.
 
 **Mac:** open a new tab with Cmd + T.
@@ -85,6 +85,32 @@ In tab 1, `x` deletes the exercise folder and builds it new. From Stage 4 on, it
 ## The internet
 
 `terraform init` prepares a folder and fetches its providers. It needs the internet **each time**, even when the providers are in the cache, because it asks `registry.terraform.io` which versions exist. The course's checks (`v`) work without the internet.
+
+The first `init` in a folder also writes the **lock file**, `.terraform.lock.hcl`. It records the exact version of each provider. Later runs of `init` use the same versions.
+
+## Tidy up a file
+
+In the next exercise you add lines to a Terraform file. The file has blocks between `{` and `}`, and lines of the form `name = value`. Copy the shape of the lines that are already there. The next lesson explains it.
+
+`terraform fmt` lines up the spaces in the `.tf` files of the folder you are in. It prints the names of the files it changed. Before:
+
+```hcl
+    local = {
+      source = "hashicorp/local"
+      version = "2.9.1"
+    }
+```
+
+After `terraform fmt`:
+
+```hcl
+    local = {
+      source  = "hashicorp/local"
+      version = "2.9.1"
+    }
+```
+
+Some checks in this course ask for a formatted file.
 
 ## Common mistakes
 

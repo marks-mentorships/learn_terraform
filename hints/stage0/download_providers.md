@@ -25,6 +25,7 @@ Then, in the exercise folder, run:
 source ~/learn_terraform/env.sh
 rm -rf .terraform
 terraform init
+terraform fmt
 ```
 
 The `rm` line only matters if you ran init before without `env.sh`. It does no harm otherwise.

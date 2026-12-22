@@ -10,10 +10,10 @@ changed_in_place =
 # The address of the resource that is destroyed and not created again, such as aws_s3_bucket.logs
 destroyed_for_good =
 
-# The address of the bucket that is destroyed and created again
+# The address of the bucket that is destroyed and created again, in the same form
 replaced_bucket =
 
-# The one argument of that bucket that forces the replacement
+# The one argument of that bucket that forces the replacement. Only its name, such as tags
 forced_by =
 
 # Is it safe to apply this plan to a bucket full of data? (yes or no)

@@ -33,7 +33,7 @@ sudo apt update &amp;&amp; sudo apt install -y terraform
 <h2>Two terminal tabs</h2>
 <p>You work with two tabs.</p>
 <ul>
-<li><strong>Tab 1</strong> runs the course, <code>terraform-learn</code>. There you press <code>l</code> to read a lesson, <code>v</code> to check your work and <code>n</code> to go on.</li>
+<li><strong>Tab 1</strong> runs the course, <code>terraform-learn</code>. There you press <code>l</code> to read a lesson, <code>v</code> to check your work and <code>n</code> to go on. Press Enter after each key.</li>
 <li><strong>Tab 2</strong> is where you run Terraform. Each exercise has its own folder, <code>playground/&lt;id&gt;/</code>. <code>&lt;id&gt;</code> is the name of the exercise, such as <code>first_file</code>.</li>
 </ul>
 <p><strong>Mac:</strong> open a new tab with Cmd + T.</p>
@@ -64,6 +64,22 @@ on darwin_arm64
 <p>In tab 1, <code>x</code> deletes the exercise folder and builds it new. From Stage 4 on, it also removes that exercise&rsquo;s own containers or buckets.</p>
 <h2>The internet</h2>
 <p><code>terraform init</code> prepares a folder and fetches its providers. It needs the internet <strong>each time</strong>, even when the providers are in the cache, because it asks <code>registry.terraform.io</code> which versions exist. The course&rsquo;s checks (<code>v</code>) work without the internet.</p>
+<p>The first <code>init</code> in a folder also writes the <strong>lock file</strong>, <code>.terraform.lock.hcl</code>. It records the exact version of each provider. Later runs of <code>init</code> use the same versions.</p>
+<h2>Tidy up a file</h2>
+<p>In the next exercise you add lines to a Terraform file. The file has blocks between <code>{</code> and <code>}</code>, and lines of the form <code>name = value</code>. Copy the shape of the lines that are already there. The next lesson explains it.</p>
+<p><code>terraform fmt</code> lines up the spaces in the <code>.tf</code> files of the folder you are in. It prints the names of the files it changed. Before:</p>
+<pre><code class="language-hcl">    local = {
+      source = &quot;hashicorp/local&quot;
+      version = &quot;2.9.1&quot;
+    }
+</code></pre>
+<p>After <code>terraform fmt</code>:</p>
+<pre><code class="language-hcl">    local = {
+      source  = &quot;hashicorp/local&quot;
+      version = &quot;2.9.1&quot;
+    }
+</code></pre>
+<p>Some checks in this course ask for a formatted file.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li>Forgetting <code>source ~/learn_terraform/env.sh</code> in a new tab. Terraform then downloads providers into the exercise folder.</li>

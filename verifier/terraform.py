@@ -279,11 +279,17 @@ def previous_state(rule, ws):
 
 
 def destroyed(rule, ws):
-    if ws.state_file("terraform.tfstate")["resources"]:
+    now = ws.state_file("terraform.tfstate")
+    if now["resources"]:
         raise CheckError("there are still resources in the state. Run `terraform destroy`.")
-    had = {f"{r['type']}.{r['name']}" for r in ws.state_file("terraform.tfstate.backup")["resources"]}
+    before = ws.state_file("terraform.tfstate.backup")
+    had = {f"{r['type']}.{r['name']}" for r in before["resources"]}
     if missing := set(rule["had"]) - had:
         raise CheckError(f"never created: {sorted(missing)}. Apply everything first, then destroy.")
+    # Terraform writes the state once for the refresh and once for each resource it destroys (seen in 1.11.4, 1.16.1, 1.17.3).
+    if now["serial"] - before["serial"] <= len(rule["had"]):
+        raise CheckError("Terraform did not destroy all of it: something was already gone. "
+                         "Run `terraform apply`, then `terraform destroy`, and delete nothing by hand.")
 
 
 def file(rule, ws):

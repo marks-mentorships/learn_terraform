@@ -6,8 +6,8 @@ questions:
     prompt: "You run `terraform plan` and read the output. What has changed on your computer's resources?"
     options:
       a: "Nothing, a plan only lists changes"
-      b: "The new resources exist but are empty"
-      c: "Only the resources marked `+` were made"
+      b: "New resources exist, but empty"
+      c: "Only the `+` resources were made"
       d: "All changes were made and can be undone"
     answer: a
     explanation: |
@@ -21,8 +21,8 @@ questions:
     options:
       a: "It is destroyed and made again from nothing"
       b: "It is updated in place"
-      c: "It is removed and not made again"
-      d: "It is created for the first time"
+      c: "It is destroyed for good"
+      d: "It is created"
     answer: b
     explanation: |
       `~` is update in place: the thing stays and something on it changes. `-/+` is a replacement, `-` is destroy and `+` is create.
@@ -55,8 +55,8 @@ questions:
 
           ~ bucket = "homestay-lake" -> "homestay-data-lake" # forces replacement
     options:
-      a: "A file in the bucket that blocks the whole plan"
-      b: "A line of code that Terraform could not read"
+      a: "A file in the bucket that blocks the plan"
+      b: "Code that Terraform could not read"
       c: "A second bucket that already has the new name"
       d: "An argument that cannot be changed in place"
     answer: d
@@ -69,9 +69,9 @@ questions:
     type: multiple_choice
     prompt: "A plan shows `id = (known after apply)`. What does it mean?"
     options:
-      a: "It does not exist until it is applied"
-      b: "The value is secret and Terraform hides it"
-      c: "You must type the value in before you apply"
+      a: "The value does not exist before the apply"
+      b: "The value is secret, so it is hidden"
+      c: "You must type in the value before you apply"
       d: "The plan failed to read the value from your code"
     answer: a
     explanation: |
@@ -113,7 +113,7 @@ questions:
     options:
       a: "No changes, because the code is the same"
       b: "An error, because a file is missing"
-      c: "1 to destroy, to tidy up the state"
+      c: "1 to destroy, to tidy up"
       d: "1 to add, to make the file again"
     answer: d
     explanation: |

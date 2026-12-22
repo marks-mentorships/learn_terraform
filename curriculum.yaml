@@ -103,11 +103,11 @@ stages:
         verifier: terraform
         terraform_checks:
           rules:
-            - {type: "answer", name: "answer: changed_in_place", key: "changed_in_place", equals: 1}
-            - {type: "answer", name: "answer: destroyed_for_good", key: "destroyed_for_good", equals: "aws_s3_object.old_export"}
-            - {type: "answer", name: "answer: replaced_bucket", key: "replaced_bucket", equals: "aws_s3_bucket.lake"}
-            - {type: "answer", name: "answer: forced_by", key: "forced_by", equals: "bucket"}
-            - {type: "answer", name: "answer: safe_to_apply", key: "safe_to_apply", equals: "no"}
+            - {type: "answer", name: "answer: changed_in_place", key: "changed_in_place", equals: 1, message: "Write a number, such as 4."}
+            - {type: "answer", name: "answer: destroyed_for_good", key: "destroyed_for_good", equals: "aws_s3_object.old_export", message: "Write a full address, type.name, such as aws_s3_bucket.logs."}
+            - {type: "answer", name: "answer: replaced_bucket", key: "replaced_bucket", equals: "aws_s3_bucket.lake", message: "Write a full address, type.name, such as aws_s3_bucket.logs."}
+            - {type: "answer", name: "answer: forced_by", key: "forced_by", equals: "bucket", message: "Write only the name of the argument, such as tags. No values and no = sign."}
+            - {type: "answer", name: "answer: safe_to_apply", key: "safe_to_apply", equals: "no", message: "Write yes or no."}
 
       - id: dependencies
         title: "How Terraform finds the order"
@@ -332,9 +332,9 @@ stages:
         terraform_checks:
           rules:
             - {type: "config_refers", name: "docker_container.warehouse volumes uses docker_volume.data.name", address: "docker_container.warehouse", argument: "volumes", to: "docker_volume.data.name"}
-            - {type: "docker_exec", name: "the three bookings are there", container: "tf-warehouse", cmd: "psql -U postgres -tAc \"SELECT count(*) FROM bookings\"", expect: "^3$", message: "Load bookings.sql, step 4."}
+            - {type: "docker_inspect", name: "the volume is mounted", object: "tf-warehouse", values: {"Mounts.0.Name": "tf-warehouse-data", "Mounts.0.Destination": "/var/lib/postgresql"}, message: "Mount tf-warehouse-data at /var/lib/postgresql, not at /var/lib/postgresql/data, then apply."}
+            - {type: "docker_exec", name: "the three bookings are there", container: "tf-warehouse", cmd: "psql -U postgres -tAc \"SELECT count(*) FROM bookings\"", expect: "^3$", message: "Load bookings.sql, step 4. If the container is not running, read `docker logs tf-warehouse`."}
             - {type: "docker_logs", name: "a new container found the old data", container: "tf-warehouse", expect: "Skipping initialization", lacks: "PostgreSQL init process complete", message: "Replace the container with -replace, step 5."}
-            - {type: "docker_inspect", name: "the volume is mounted", object: "tf-warehouse", values: {"Mounts.0.Name": "tf-warehouse-data", "Mounts.0.Destination": "/var/lib/postgresql"}}
             - {type: "clean_plan", name: "nothing left to change"}
 
       - id: load_on_a_network
@@ -475,8 +475,8 @@ stages:
           rules:
             - {type: "aws", name: "versioning is on", args: "s3api get-bucket-versioning --bucket homestay-lake-secure", values: {"Status": "Enabled"}}
             - {type: "aws", name: "public access is blocked", args: "s3api get-public-access-block --bucket homestay-lake-secure", values: {"PublicAccessBlockConfiguration.BlockPublicAcls": true, "PublicAccessBlockConfiguration.IgnorePublicAcls": true, "PublicAccessBlockConfiguration.BlockPublicPolicy": true, "PublicAccessBlockConfiguration.RestrictPublicBuckets": true}}
-            - {type: "config_refers", name: "aws_s3_bucket_versioning.lake bucket uses aws_s3_bucket.lake.id", address: "aws_s3_bucket_versioning.lake", argument: "bucket", to: "aws_s3_bucket.lake.id"}
-            - {type: "config_refers", name: "aws_s3_bucket_public_access_block.lake bucket uses aws_s3_bucket.lake.id", address: "aws_s3_bucket_public_access_block.lake", argument: "bucket", to: "aws_s3_bucket.lake.id"}
+            - {type: "config_refers", name: "aws_s3_bucket_versioning.lake bucket refers to aws_s3_bucket.lake", address: "aws_s3_bucket_versioning.lake", argument: "bucket", to: ["aws_s3_bucket.lake.id", "aws_s3_bucket.lake.bucket"]}
+            - {type: "config_refers", name: "aws_s3_bucket_public_access_block.lake bucket refers to aws_s3_bucket.lake", address: "aws_s3_bucket_public_access_block.lake", argument: "bucket", to: ["aws_s3_bucket.lake.id", "aws_s3_bucket.lake.bucket"]}
             - {type: "clean_plan", name: "nothing left to change"}
 
       - id: upload_the_data

@@ -100,7 +100,20 @@ Terraform may stop at the first kind of mistake. Fix what it names and run the c
 ## Common mistakes
 
 - Quotes around a reference. Terraform then takes it as plain text.
-- No quotes around text. Terraform then takes a word such as `analytics` as a reference and reports an error.
+- No quotes around text. Terraform then takes the word as a reference. For `team = analytics`, `terraform validate` says:
+
+```text
+Error: Invalid reference
+
+  on main.tf line 2, in locals:
+   2:   team = analytics
+
+A reference to a resource type must be followed by at least one attribute
+access, specifying the resource name.
+```
+
+The message does not mention quotes. If the word is meant as text, write `team = "analytics"`.
+
 - `local` and `locals` mixed up. The block is `locals`. The reference is `local.<name>`.
 
 Press `n` to move on.

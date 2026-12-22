@@ -64,7 +64,7 @@ uv pip install -e .
 terraform-learn
 ```
 
-`terraform-learn doctor` checks your computer. It also asks for Docker, which you do not need before Stage 4.
+`terraform-learn doctor` checks your computer. It also asks for Docker, which you do not need before Stage 4. While the course's own LocalStack or containers run, it reports their ports as FAIL. That is expected.
 
 Next time, only this:
 
@@ -79,6 +79,8 @@ The course remembers where you stopped.
 ## How it works
 
 The course runs in one terminal tab. Do the exercises in a second tab (Mac: **Cmd + T**, Windows Terminal: **Ctrl + Shift + D**).
+
+Every course key needs **Enter**: "press `v`" means type `v`, then press Enter.
 
 1. Press `l` to read the lesson in your browser.
 2. Open the exercise file in your editor. The task is at the top of the file.
@@ -99,15 +101,16 @@ terraform apply
 | --- | --- |
 | `l` | Open the lesson in your browser |
 | `v` | Check your work |
-| `h` | Show the hints |
-| `n` / `p` | Next / previous item |
+| `h` | Show all the hints. The last one gives the solution, so try first |
+| `n` | Next item. An exercise must pass first. This also marks the item as done in `terraform-learn list` |
+| `p` | Previous item |
 | `s` | Skip an exercise you already know |
 | `c` | Open the full curriculum |
 | `x` | Start this exercise again: a fresh folder, and its containers and buckets are removed |
 | `r` | Start over from the first item |
 | `q` | Quit |
 
-A quiz follows each stage.
+A quiz follows each stage. Type the letter of your answer, then press Enter. To get a stage's quiz again, go to the last item of the stage with `p` and press `n`.
 
 From Stage 6 on you need LocalStack. Start it like this:
 

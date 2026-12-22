@@ -122,7 +122,7 @@ The container mounts it with a `volumes` block:
   }
 ```
 
-The `postgres:18` image keeps its data under `/var/lib/postgresql`. Older versions used `/var/lib/postgresql/data`, and many guides still show that path. With `postgres:18-alpine`, a volume mounted on the old path makes the container stop with an error.
+The `postgres:18` image keeps its data under `/var/lib/postgresql`. Older versions used `/var/lib/postgresql/data`, and many guides still show that path. With `postgres:18-alpine`, a volume mounted on the old path makes the container stop with an error. Terraform does not show that error. The section "Wait until the database answers" says how to find it.
 
 ## Containers find each other by name
 
@@ -163,6 +163,14 @@ A container can run while the database in it is still starting. A **healthcheck*
 ```
 
 `wait = true` needs a healthcheck. Without one, this provider version stops the apply with an error.
+
+If the container stops or never gets ready, `apply` waits for about a minute. Then it says only this:
+
+```
+Error: container failed to be in healthy state
+```
+
+The reason is in the log of the container. For a container named `lesson-db`, read it with `docker logs lesson-db`. Fix `main.tf` and run `terraform apply` again. Terraform then replaces the broken container.
 
 ## Make it again on purpose
 

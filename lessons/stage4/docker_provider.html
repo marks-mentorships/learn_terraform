@@ -102,7 +102,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.
     container_path = &quot;/var/lib/postgresql&quot;
   }
 </code></pre>
-<p>The <code>postgres:18</code> image keeps its data under <code>/var/lib/postgresql</code>. Older versions used <code>/var/lib/postgresql/data</code>, and many guides still show that path. With <code>postgres:18-alpine</code>, a volume mounted on the old path makes the container stop with an error.</p>
+<p>The <code>postgres:18</code> image keeps its data under <code>/var/lib/postgresql</code>. Older versions used <code>/var/lib/postgresql/data</code>, and many guides still show that path. With <code>postgres:18-alpine</code>, a volume mounted on the old path makes the container stop with an error. Terraform does not show that error. The section &ldquo;Wait until the database answers&rdquo; says how to find it.</p>
 <h2>Containers find each other by name</h2>
 <p>A <strong>network</strong> connects containers. On a network that you made yourself, a container&rsquo;s name is also its host name.</p>
 <pre><code class="language-hcl">resource &quot;docker_network&quot; &quot;lesson&quot; {
@@ -128,6 +128,10 @@ Plan: 1 to add, 0 to change, 1 to destroy.
   }
 </code></pre>
 <p><code>wait = true</code> needs a healthcheck. Without one, this provider version stops the apply with an error.</p>
+<p>If the container stops or never gets ready, <code>apply</code> waits for about a minute. Then it says only this:</p>
+<pre><code>Error: container failed to be in healthy state
+</code></pre>
+<p>The reason is in the log of the container. For a container named <code>lesson-db</code>, read it with <code>docker logs lesson-db</code>. Fix <code>main.tf</code> and run <code>terraform apply</code> again. Terraform then replaces the broken container.</p>
 <h2>Make it again on purpose</h2>
 <p>Sometimes you want a fresh container although nothing changed. <code>-replace</code> takes an address:</p>
 <pre><code class="language-bash">terraform apply -replace=docker_container.db

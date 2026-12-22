@@ -8,7 +8,8 @@
 #      cd ~/learn_terraform/playground/download_providers
 #      terraform init
 #    This downloads about 200 MB, once. Later exercises reuse the files.
-# 3. Press v in the course tab.
+# 3. terraform fmt           It lines up the spaces in this file. The check asks for it.
+# 4. In the course tab, type v and press Enter.
 
 terraform {
   required_version = ">= 1.11.0, < 2.0.0"
