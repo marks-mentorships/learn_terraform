@@ -53,7 +53,7 @@ questions:
     prompt: |
       What does the comment at the end of this plan line point at?
 
-          ~ bucket = "homestay-raw" -> "homestay-bronze" # forces replacement
+          ~ bucket = "homestay-lake" -> "homestay-data-lake" # forces replacement
     options:
       a: "A file in the bucket that blocks the whole plan"
       b: "A line of code that Terraform could not read"
@@ -61,7 +61,7 @@ questions:
       d: "An argument that cannot be changed in place"
     answer: d
     explanation: |
-      `bucket` is the bucket's name, and it cannot be changed in place. Terraform destroys the bucket and makes a new one, so its files are lost.
+      `bucket` is the bucket's name, and it cannot be changed in place. Terraform must destroy the bucket and make a new one. The files do not move to the new bucket.
     related_item: read_a_plan
 
   - id: stage1_05

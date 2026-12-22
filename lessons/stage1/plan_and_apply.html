@@ -163,7 +163,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.
 ...
 </code></pre>
 <p>Two places tell you what happens to the resource: the <code>#</code> line above it (<code>must be replaced</code>) and the symbol in front of the word <code>resource</code> (<code>-/+</code>). The <code>~</code> inside the block only marks the arguments that get a new value.</p>
-<p><code># forces replacement</code> marks the argument that cannot be changed in place. A <code>local_file</code> is always replaced. Other resources differ. An S3 bucket (Stage 6) can change its tags in place, but it cannot be renamed. A new name means a new, empty bucket, and everything in the old one is lost.</p>
+<p><code># forces replacement</code> marks the argument that cannot be changed in place. A <code>local_file</code> is always replaced. Other resources differ. An S3 bucket (Stage 6) can change its tags in place, but it cannot be renamed. A new name means a new, empty bucket, and the old one must be destroyed. If it still holds files, the apply stops with the error <code>BucketNotEmpty</code>. With the setting <code>force_destroy = true</code>, the files are deleted with the bucket.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li><strong>Running <code>plan</code> or <code>apply</code> before <code>init</code>.</strong> Terraform stops with an error. Run <code>terraform init</code> in that folder.</li>

@@ -8,4 +8,4 @@ Look at the lines that start with `#`. `must be replaced`, `will be updated in-p
 
 ## Hint 3
 
-The bucket `aws_s3_bucket.lake` gets a new name, and a bucket cannot be renamed: `bucket` forces the replacement. The logs bucket is changed in place. `aws_s3_object.old_export` is destroyed for good. A replaced bucket loses its files, so the plan is not safe.
+The bucket `aws_s3_bucket.lake` gets a new name, and a bucket cannot be renamed: `bucket` forces the replacement. The logs bucket is changed in place. `aws_s3_object.old_export` is destroyed for good. A replaced bucket is destroyed first. With files in it, the apply fails, or deletes them if `force_destroy` is on. So the plan is not safe.

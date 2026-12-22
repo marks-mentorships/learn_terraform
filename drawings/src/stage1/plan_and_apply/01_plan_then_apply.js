@@ -12,7 +12,7 @@ highlight(640,590,720,70);
 text('terraform plan',1000,645,56);
 rect(620,540,760,360);
 lines(['+    create','~    update in place','-    destroy','-/+  destroy, then create'],760,720,40,50);
-text('changes nothing',330,720,44,'middle',GREY);
+text('changes nothing',1000,975,44,'middle',GREY);
 arrow([[1390,800],[1660,720],[1700,400]],{stroke:BLUE});
 text('terraform apply',1680,860,50,'middle',BLUE);
 text('type yes: the list is done',1680,925,36,'middle',BLUE);
