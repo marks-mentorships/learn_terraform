@@ -1,0 +1,113 @@
+topic: stage7
+questions:
+  - id: stage7_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A policy must let a job read the files under `gold/`. Which resource goes with `s3:GetObject`?"
+    options:
+      a: "`arn:aws:s3:::homestay-lake/gold/*`"
+      b: "`arn:aws:s3:::homestay-lake`"
+      c: "`arn:aws:s3:::homestay-lake/*`"
+      d: "`arn:aws:iam::000000000000:role/gold`"
+    answer: a
+    explanation: |
+      GetObject works on objects, so the ARN needs the path behind the bucket name. The bare bucket ARN reads nothing, and `/*` also opens bronze and silver.
+    related_item: read_only_policy
+
+  - id: stage7_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A policy allows `s3:ListBucket` on `arn:aws:s3:::homestay-lake` and `s3:GetObject` on `.../gold/*`. What can its owner see of `bronze/`?"
+    options:
+      a: "Nothing at all, not even the names"
+      b: "The file names, but not the content"
+      c: "The content, but not any of the file names"
+      d: "Both the names and the content"
+    answer: b
+    explanation: |
+      ListBucket is a right on the whole bucket, so it shows every file name. Reading content needs GetObject on that object, and only gold has it.
+    related_item: read_only_policy
+
+  - id: stage7_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does a role's trust policy say?"
+    options:
+      a: "Which files the role may read"
+      b: "How long the role is kept in AWS"
+      c: "Who may take the role"
+      d: "Which user made the role"
+    answer: c
+    explanation: |
+      The trust policy names the principals that may assume the role. What the role may do is in the permission policies attached to it.
+    related_item: role_for_the_pipeline
+
+  - id: stage7_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You apply a role and a policy, but no `aws_iam_role_policy_attachment`. What can the role do with that policy?"
+    options:
+      a: "Everything in it, because both exist"
+      b: "Only the read actions in it"
+      c: "Everything in it after the next apply"
+      d: "Nothing, the two are not joined"
+    answer: d
+    explanation: |
+      A policy gives rights only to what it is attached to. The attachment resource is the link between the policy and the role.
+    related_item: role_for_the_pipeline
+
+  - id: stage7_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does `s3:*` on `*` allow?"
+    options:
+      a: "Every S3 action on every bucket, also delete"
+      b: "Every read action on one bucket"
+      c: "Listing every bucket and nothing else"
+      d: "Every S3 action except the ones that delete data"
+    answer: a
+    explanation: |
+      `*` matches every action name and every resource. That includes DeleteObject and DeleteBucket on buckets that have nothing to do with the job.
+    related_item: tighten_a_policy
+
+  - id: stage7_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "One statement has the actions `s3:GetObject` and `s3:PutObject` and the resources `bronze/*` and `silver/*`. What does it allow?"
+    options:
+      a: "Read bronze and write silver only"
+      b: "Read and write in both folders"
+      c: "Read silver and write bronze only"
+      d: "Nothing, because the lists differ"
+    answer: b
+    explanation: |
+      Every action in a statement applies to every resource in it. To pair one action with one place, use one statement for each pair.
+    related_item: tighten_a_policy
+
+  - id: stage7_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "One statement allows `s3:GetObject` on `reports/*`. Another denies it on `reports/salaries/*`. Can the salary files be read?"
+    options:
+      a: "Yes, the Allow is listed first"
+      b: "Yes, the wider Allow covers them"
+      c: "No, a Deny always wins"
+      d: "No, a policy cannot hold both"
+    answer: c
+    explanation: |
+      The order and the width of the statements do not matter. When a Deny matches the request, it is refused.
+    related_item: tighten_a_policy
+
+  - id: stage7_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Why does this course read the text of your policy instead of trying the access on LocalStack?"
+    options:
+      a: "LocalStack cannot store IAM policies"
+      b: "Trying the access would cost money"
+      c: "Policies only work after a restart"
+      d: "Free LocalStack skips the IAM rules"
+    answer: d
+    explanation: |
+      LocalStack 4.14.0 stores policies and then lets every request through. A user with no policy can still read and delete. Real AWS would refuse.
+    related_item: tighten_a_policy

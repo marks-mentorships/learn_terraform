@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Roles, policies and least privilege</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Roles, policies and least privilege</h1>
+<p>Your lake has buckets and files. Now you say who may do what with them. On AWS that is the job of <strong>IAM</strong> (Identity and Access Management).</p>
+<h2>Who, what, on what, yes or no</h2>
+<p>Every permission answers four questions.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>IAM word</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who?</td>
+<td><strong>principal</strong></td>
+<td>a Glue job, a person</td>
+</tr>
+<tr>
+<td>What?</td>
+<td><strong>action</strong></td>
+<td><code>s3:GetObject</code> (read a file)</td>
+</tr>
+<tr>
+<td>On what?</td>
+<td><strong>resource</strong></td>
+<td>the files under <code>gold/</code></td>
+</tr>
+<tr>
+<td>Yes or no?</td>
+<td><strong>effect</strong></td>
+<td><code>Allow</code> or <code>Deny</code></td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>policy</strong> is a JSON document with a list of statements. Each statement holds an effect, actions and resources. It does not name the principal. The policy applies to whoever it is attached to.</p>
+<h2>The bucket and the files in it</h2>
+<p>IAM names every thing with an <strong>ARN</strong> (Amazon Resource Name). S3 has two kinds:</p>
+<table>
+<thead>
+<tr>
+<th>ARN</th>
+<th>What it names</th>
+<th>An action that needs it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arn:aws:s3:::homestay-lake</code></td>
+<td>the bucket</td>
+<td><code>s3:ListBucket</code>, see the file names</td>
+</tr>
+<tr>
+<td><code>arn:aws:s3:::homestay-lake/gold/*</code></td>
+<td>the objects under <code>gold/</code></td>
+<td><code>s3:GetObject</code>, read a file</td>
+</tr>
+</tbody>
+</table>
+<p><code>*</code> stands for any text. Put an action on the wrong kind of ARN and it allows nothing.</p>
+<p><img alt="One bucket, homestay-lake, with three files. The bucket ARN arn:aws:s3:::homestay-lake goes with s3:ListBucket, which shows the names of all files. The object ARN arn:aws:s3:::homestay-lake/gold/* goes with s3:GetObject and points at gold/daily.csv only." src="../../images/stage7/iam_policies/02_two_arns.png" /></p>
+<p><code>s3:ListBucket</code> on the bucket shows the names of <strong>all</strong> its files, also those under <code>bronze/</code>. Only their content stays closed.</p>
+<h2>Let Terraform write the JSON</h2>
+<p>A <strong>data source</strong> is a block that reads or computes something and creates nothing. <code>data "aws_iam_policy_document"</code> takes <code>statement</code> blocks and gives you the JSON in its <code>json</code> attribute. <code>effect</code> is <code>Allow</code> when you leave it out.</p>
+<p><code>aws_iam_policy</code> then stores that JSON in AWS under a name. You can also write the JSON yourself with <code>jsonencode</code>, as one exercise file does. The policy is the same.</p>
+<h2>Policy, role, trust policy</h2>
+<p>A <strong>role</strong> is a hat with policies on it. Who wears the hat gets those rights, for a while.</p>
+<p>The <strong>trust policy</strong> is the doorman: it says who may put the hat on. It is also a policy document, with the action <code>sts:AssumeRole</code> and a <code>principals</code> block. An AWS service is named like <code>glue.amazonaws.com</code>.</p>
+<p><img alt="A Glue job wants to take a role. The doorman, the trust policy, lists who may take it: glue.amazonaws.com. The role is drawn as a hat. A card hangs from it, the policy: s3:ListBucket on the bucket and s3:GetObject on gold/*. In the bucket, gold/ can be read, silver/ and bronze/ are closed." src="../../images/stage7/iam_policies/01_role_hat.png" /></p>
+<p>So a working role has three or four pieces:</p>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Block</th>
+<th>Says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trust policy</td>
+<td><code>data "aws_iam_policy_document"</code>, used in <code>assume_role_policy</code></td>
+<td>who may take the role</td>
+</tr>
+<tr>
+<td>Role</td>
+<td><code>aws_iam_role</code></td>
+<td>the hat itself</td>
+</tr>
+<tr>
+<td>Permission policy</td>
+<td><code>aws_iam_policy</code></td>
+<td>what the wearer may do</td>
+</tr>
+<tr>
+<td>Attachment</td>
+<td><code>aws_iam_role_policy_attachment</code></td>
+<td>this policy hangs on this role</td>
+</tr>
+</tbody>
+</table>
+<p>Without the attachment, the role exists and the policy exists, but the role can do nothing with it.</p>
+<h2>Least privilege</h2>
+<p><strong>Least privilege</strong> means: start with nothing, then add only what the job needs.</p>
+<p><code>s3:*</code> on <code>*</code> means every S3 action on every bucket of the account. That includes reading the payroll files and deleting the whole lake. People write it to make an error go away. Do not.</p>
+<h2>Allow and Deny</h2>
+<ul>
+<li>What no statement allows is refused. You do not need to write a <code>Deny</code> for it.</li>
+<li>An explicit <code>Deny</code> always wins over an <code>Allow</code>.</li>
+</ul>
+<p>Each action in a statement applies to each resource in that statement. Two actions and two resources in one statement make four permissions. When actions belong to different places, write separate statements.</p>
+<h2>Worked example</h2>
+<p>A dashboard may read the reports of the company, but not the salary reports.</p>
+<pre><code class="language-hcl">data &quot;aws_iam_policy_document&quot; &quot;dashboard&quot; {
+  statement {
+    actions   = [&quot;s3:GetObject&quot;]
+    resources = [&quot;arn:aws:s3:::homestay-demo-reports/reports/*&quot;]
+  }
+
+  statement {
+    effect    = &quot;Deny&quot;
+    actions   = [&quot;s3:GetObject&quot;]
+    resources = [&quot;arn:aws:s3:::homestay-demo-reports/reports/salaries/*&quot;]
+  }
+}
+
+resource &quot;aws_iam_policy&quot; &quot;dashboard&quot; {
+  name   = &quot;homestay-demo-dashboard&quot;
+  policy = data.aws_iam_policy_document.dashboard.json
+}
+</code></pre>
+<p>The dashboard runs on AWS Lambda, so Lambda may take the role:</p>
+<pre><code class="language-hcl">data &quot;aws_iam_policy_document&quot; &quot;who&quot; {
+  statement {
+    actions = [&quot;sts:AssumeRole&quot;]
+
+    principals {
+      type        = &quot;Service&quot;
+      identifiers = [&quot;lambda.amazonaws.com&quot;]
+    }
+  }
+}
+
+resource &quot;aws_iam_role&quot; &quot;dashboard&quot; {
+  name               = &quot;homestay-demo-dashboard&quot;
+  assume_role_policy = data.aws_iam_policy_document.who.json
+}
+
+resource &quot;aws_iam_role_policy_attachment&quot; &quot;dashboard&quot; {
+  role       = aws_iam_role.dashboard.name
+  policy_arn = aws_iam_policy.dashboard.arn
+}
+</code></pre>
+<p>After <code>terraform apply</code>, ask <code>terraform console</code> for the JSON:</p>
+<pre><code class="language-console">$ echo 'data.aws_iam_policy_document.dashboard.json' | terraform console
+&lt;&lt;EOT
+{
+  &quot;Version&quot;: &quot;2012-10-17&quot;,
+  &quot;Statement&quot;: [
+    {
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: &quot;s3:GetObject&quot;,
+      &quot;Resource&quot;: &quot;arn:aws:s3:::homestay-demo-reports/reports/*&quot;
+    },
+    {
+      &quot;Effect&quot;: &quot;Deny&quot;,
+      &quot;Action&quot;: &quot;s3:GetObject&quot;,
+      &quot;Resource&quot;: &quot;arn:aws:s3:::homestay-demo-reports/reports/salaries/*&quot;
+    }
+  ]
+}
+EOT
+</code></pre>
+<p>Each <code>statement</code> block became one entry. A list with one item is written as plain text. <code>Version</code> is the version of the policy language. It is not a date of yours.</p>
+<p>Before the first apply, <code>terraform console</code> answers <code>(known after apply)</code>. <code>terraform plan</code> already shows the JSON.</p>
+<p>Then check what hangs on the role:</p>
+<pre><code class="language-console">$ docker exec tf-localstack awslocal iam list-attached-role-policies --role-name homestay-demo-dashboard
+{
+    &quot;AttachedPolicies&quot;: [
+        {
+            &quot;PolicyName&quot;: &quot;homestay-demo-dashboard&quot;,
+            &quot;PolicyArn&quot;: &quot;arn:aws:iam::000000000000:policy/homestay-demo-dashboard&quot;
+        }
+    ]
+}
+</code></pre>
+<h2>LocalStack stores policies but does not enforce them</h2>
+<p>The free LocalStack keeps your policies and checks nothing. To show it, a user with <strong>no policy at all</strong> got its own key. With that key:</p>
+<pre><code class="language-console">$ awslocal s3 cp s3://homestay-demo-reports/reports/monthly.txt -
+42 bookings
+$ awslocal s3 rm s3://homestay-demo-reports/reports/monthly.txt
+delete: s3://homestay-demo-reports/reports/monthly.txt
+</code></pre>
+<p>On real AWS both commands end with an access error. So &ldquo;it works on LocalStack&rdquo; says nothing about your policy. The course reads the text of your policy instead. On real AWS, IAM is enforced, costs nothing, and roles and policies stay until you delete them.</p>
+<h2>Do the exercises</h2>
+<p>LocalStack must run, as in Stage 6. Each exercise has its task at the top of <code>main.tf</code>. You are done when <code>terraform apply</code> succeeds and <code>v</code> passes.</p>
+<p>To read your policy, run <code>terraform plan</code> before the apply, or <code>terraform state show aws_iam_policy.&lt;label&gt;</code> after it. Read it line by line: which action, on which ARN?</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><code>s3:GetObject</code> on the bucket ARN. No file can be read.</li>
+<li><code>s3:ListBucket</code> on <code>.../*</code>. Nothing can be listed.</li>
+<li><code>/*</code> right after the bucket name. Every layer is readable, not only one.</li>
+<li>Two actions and two resources in one statement. It allows more than you meant.</li>
+<li>A role and a policy, but no attachment.</li>
+<li>Trusting LocalStack to refuse what your policy does not allow.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
