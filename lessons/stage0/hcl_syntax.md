@@ -6,7 +6,7 @@ Terraform files end in `.tf`. Their language is called **HCL**.
 
 A **block** has a type, some labels and a body between `{` and `}`.
 
-![The block resource local_file readme with four labels: resource is the block type, local_file is the resource type, readme is your own name, and filename = lake/README.md is an argument. The last two labels join into the address local_file.readme.](../../images/stage0/hcl_syntax/01_parts_of_a_block.png)
+![A block in main.tf: resource is the block type, local_file is the resource type, readme is your own name, and filename = "lake/README.md" is an argument. local_file and readme join into the address local_file.readme.](../../images/stage0/hcl_syntax/01_parts_of_a_block.png)
 
 In a `resource` block, the first label is the **resource type**. The provider decides which types exist. The second label is **your name** for this resource. Together they make its **address**: `local_file.readme`.
 
@@ -15,11 +15,11 @@ In a `resource` block, the first label is the **resource type**. The provider de
 An **argument** is `name = value`, inside a block.
 
 ```hcl
-owner  = "data-team"           # text: double quotes
+team   = "analytics"           # text: double quotes
 length = 2                     # number: no quotes
 public = false                 # true or false: no quotes
 layers = ["bronze", "silver"]  # list: square brackets
-tags   = { team = "data" }     # map: curly brackets
+tags   = { env = "dev" }       # map: curly brackets
 ```
 
 `#` starts a comment. Terraform does not read the rest of that line.
@@ -30,13 +30,13 @@ A **local value** is a name for a value. You define it in a `locals` block and u
 
 ```hcl
 locals {
-  owner = "data-team"
+  team = "analytics"
 }
 ```
 
-A **reference** points at a value somewhere else. It has no quotes: `local.owner`. To put it inside a text, use `${ }`: `"Owner: ${local.owner}"`.
+A **reference** points at a value somewhere else. It has no quotes: `local.team`. To put it inside a text, use `${ }`: `"Team: ${local.team}"`.
 
-With quotes only, `"local.owner"` is just the eleven characters `local.owner`.
+With quotes only, `"local.team"` is just the ten characters `local.team`.
 
 ## Longer text
 
@@ -44,8 +44,8 @@ For text with several lines, use a **heredoc**. It starts with `<<-EOT` and ends
 
 ```hcl
 content = <<-EOT
-  # Homestay data lake
-  Owner: ${local.owner}
+  Bookings pipeline
+  Run by the ${local.team} team.
 EOT
 ```
 
@@ -59,11 +59,11 @@ Terraform reads all `.tf` files of one folder as one. The file names do not matt
 
 ```hcl
 locals {
-  owner = "data-team"
+  team = "analytics"
 }
 
 resource "random_pets" "lake" {
-  prefix    = local.owner
+  prefix    = local.team
   length    = 2
   separator = "-"
   keepers = {
@@ -100,7 +100,7 @@ Terraform may stop at the first kind of mistake. Fix what it names and run the c
 ## Common mistakes
 
 - Quotes around a reference. Terraform then takes it as plain text.
-- No quotes around text. Terraform then takes `data-team` as a reference and reports an error.
+- No quotes around text. Terraform then takes a word such as `analytics` as a reference and reports an error.
 - `local` and `locals` mixed up. The block is `locals`. The reference is `local.<name>`.
 
 Press `n` to move on.
