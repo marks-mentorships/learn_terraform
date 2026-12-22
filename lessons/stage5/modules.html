@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Modules: your own building blocks</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Modules: your own building blocks</h1>
+<p>Tuan needs a folder for bookings. An needs one for daily revenue. You could copy the same blocks twice. A <strong>module</strong> lets you write them once and use them again.</p>
+<h2>Every folder is a module</h2>
+<p>A <strong>module</strong> is a folder of <code>.tf</code> files that is used as one building block. You have written modules since your first exercise. The folder where you run Terraform is the <strong>root module</strong>. A module that another module uses is a <strong>child module</strong>.</p>
+<pre><code>greet/                  the root module: you run Terraform here
+  main.tf
+  providers.tf
+  modules/
+    greeting/           a child module
+      main.tf
+</code></pre>
+<h2>Calling a module</h2>
+<p>A <code>module</code> block <strong>calls</strong> a child module:</p>
+<pre><code>module &quot;bookings&quot; {
+  source = &quot;./modules/dataset&quot;
+  name   = &quot;bookings&quot;
+  owner  = &quot;An&quot;
+}
+</code></pre>
+<ul>
+<li><code>"bookings"</code> is the label. You choose it. A module block has one label, not two.</li>
+<li><code>source</code> says where the module is. A local path starts with <code>./</code> or <code>../</code>.</li>
+<li>Every other argument here is a variable of the child module. A variable without a default must be set. A variable with a default may be left out.</li>
+</ul>
+<p>One module can be called many times. Each call has its own label, its own values and its own resources.</p>
+<p><img alt="The root module calls modules/dataset twice. bookings gets name, owner An and the default layer bronze, and gives back lake/bronze/bookings. daily_revenue gets name, owner Tuan and layer gold, and gives back lake/gold/daily_revenue." src="../../images/stage5/modules/01_one_module_used_twice.png" /></p>
+<h2>Only outputs come out</h2>
+<p>The root module cannot see inside a child module. It can read the child&rsquo;s outputs, as <code>module.NAME.OUTPUT</code>, for example <code>module.bookings.path</code>.</p>
+<p>If you try to reach a resource inside, <code>terraform validate</code> refuses:</p>
+<pre><code>Error: Unsupported attribute
+
+  on x.tf line 2, in output &quot;x&quot;:
+   2:   value = module.greeting[&quot;hoa&quot;].local_file.hello.id
+    ├────────────────
+    │ module.greeting[&quot;hoa&quot;] is a object
+
+This object does not have an attribute named &quot;local_file&quot;.
+</code></pre>
+<p>So the way in is variables, and the way out is outputs.</p>
+<h2>Run init again</h2>
+<p><code>terraform init</code> records where each module is. After you add a new call, Terraform does not know the module yet:</p>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>Error: Module not installed
+
+  on main.tf line 1:
+   1: module &quot;greeting&quot; {
+
+This module is not yet installed. Run &quot;terraform init&quot; to install all modules
+required by this configuration.
+</code></pre>
+<p>Run <code>terraform init</code> after you add a module block, or after you change its <code>source</code> or <code>version</code>. You do not need it when you only change the values in a call, or edit the files of a local module that is already installed.</p>
+<h2>Worked example: greet two people</h2>
+<p>The module <code>greeting</code> has one variable, one file and one output. This is <code>modules/greeting/main.tf</code>:</p>
+<pre><code>variable &quot;person&quot; {
+  type = string
+}
+
+resource &quot;local_file&quot; &quot;hello&quot; {
+  filename = &quot;out/hello_${var.person}.txt&quot;
+  content  = &quot;Hello, ${var.person}\n&quot;
+}
+
+output &quot;file&quot; {
+  value = local_file.hello.filename
+}
+</code></pre>
+<p>The root <code>main.tf</code> calls it with <code>for_each</code>. You know <code>for_each</code> and <code>for</code> from Stage 3. They work on modules too.</p>
+<pre><code>module &quot;greeting&quot; {
+  source   = &quot;./modules/greeting&quot;
+  for_each = toset([&quot;hoa&quot;, &quot;bao&quot;])
+
+  person = each.key
+}
+
+output &quot;files&quot; {
+  value = [for g in module.greeting : g.file]
+}
+</code></pre>
+<p><code>module.greeting</code> now holds one object for each key. The <code>for</code> expression takes the output <code>file</code> from each of them.</p>
+<pre><code class="language-bash">terraform init
+</code></pre>
+<pre><code>Initializing the backend...
+
+Initializing modules...
+- greeting in modules/greeting
+...
+</code></pre>
+<pre><code class="language-bash">terraform apply
+</code></pre>
+<pre><code>...
+Plan: 2 to add, 0 to change, 0 to destroy.
+...
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+files = [
+  &quot;out/hello_bao.txt&quot;,
+  &quot;out/hello_hoa.txt&quot;,
+]
+</code></pre>
+<h2>Addresses inside a module</h2>
+<pre><code class="language-bash">terraform state list
+</code></pre>
+<pre><code>module.greeting[&quot;bao&quot;].local_file.hello
+module.greeting[&quot;hoa&quot;].local_file.hello
+</code></pre>
+<p>The address starts with <code>module.</code> and the label of the call. With <code>for_each</code>, the key follows. Without <code>for_each</code> it is shorter, such as <code>module.bookings.local_file.readme</code>.</p>
+<h2>Where do file paths start?</h2>
+<p>Look at the apply above. The module wrote <code>out/hello_hoa.txt</code>. That file is in the <code>out/</code> folder of the <strong>root</strong> module, not in <code>modules/greeting/</code>. A relative path is relative to the folder where you run Terraform.</p>
+<p><code>path.module</code> is the folder of the module where you write it. In <code>modules/greeting</code> it holds <code>modules/greeting</code>. Use it for a file that ships with the module, such as <code>"${path.module}/template.txt"</code>.</p>
+<h2>Providers in a child module</h2>
+<p>The root module pins the providers in <code>providers.tf</code>. A child module uses them.</p>
+<p>A child module needs its own <code>required_providers</code> block when it uses a provider that is not from <code>hashicorp</code>, such as <code>kreuzwerker/docker</code>. Without it, Terraform guesses <code>hashicorp/docker</code>, and <code>terraform init</code> fails. The <code>local</code> and <code>random</code> providers are from <code>hashicorp</code>, so the modules in this stage need no such block.</p>
+<h2>When to write a module</h2>
+<p>Write a module when you copy the same three resources for the second time. Do not wrap one resource in a module. The caller then writes as much as before, and there is one more folder to read.</p>
+<h2>Modules from the registry</h2>
+<p>Other people publish modules on <a href="https://registry.terraform.io">registry.terraform.io</a>. You call one by its registry address, and you pin the version:</p>
+<pre><code>module &quot;label&quot; {
+  source  = &quot;cloudposse/label/null&quot;
+  version = &quot;0.25.0&quot;
+}
+</code></pre>
+<p><code>terraform init</code> downloads it. A module is code that runs with your rights, so read it before you use it. <code>version</code> works only for such sources. With a local path, <code>terraform init</code> stops with an error. The exercises use local modules only.</p>
+<h2>Moving resources into a module</h2>
+<p>Your configuration has a resource already, and it is in the state:</p>
+<pre><code>resource &quot;local_file&quot; &quot;note&quot; {
+  filename = &quot;out/note.txt&quot;
+  content  = &quot;Ask Hoa\n&quot;
+}
+</code></pre>
+<p>You move the same block into <code>modules/note/main.tf</code> and call it with <code>module "handover"</code>. The file does not change, but its address does. It was <code>local_file.note</code>. Now it is <code>module.handover.local_file.note</code>. After <code>terraform init</code>, the plan is bad:</p>
+<pre><code>  # local_file.note will be destroyed
+  # (because local_file.note is not in configuration)
+...
+  # module.handover.local_file.note will be created
+...
+Plan: 1 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p>For a file this costs little. For a bucket full of data it is a disaster. You know the fix from Stage 2, the <code>moved</code> block:</p>
+<pre><code>moved {
+  from = local_file.note
+  to   = module.handover.local_file.note
+}
+</code></pre>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>...
+  # local_file.note has moved to module.handover.local_file.note
+    resource &quot;local_file&quot; &quot;note&quot; {
+        id                   = &quot;15b29ec3248212bf82b622e0e0fc7fb020301a92&quot;
+        # (10 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 0 to change, 0 to destroy.
+...
+</code></pre>
+<p><code>terraform apply</code> then writes the new address into the state. Each resource that moves needs its own <code>moved</code> block.</p>
+<h2>Your three exercises</h2>
+<ol>
+<li><strong>Use a module twice.</strong> Call a finished module two times.</li>
+<li><strong>Write your own module.</strong> The course opens <code>modules/table_doc/main.tf</code>, the file you write. The steps are in <code>main.tf</code>, two folders up, in the exercise folder. Read them first.</li>
+<li><strong>Move resources into a module.</strong> Use <code>moved</code> blocks, and rebuild nothing.</li>
+</ol>
+<p>Run every command in the exercise folder, not inside <code>modules/</code>.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong><code>Module not installed</code>.</strong> You added a module block and did not run <code>terraform init</code>.</li>
+<li><strong><code>Unsupported argument</code>.</strong> The call sets a name that the module has no variable for. Check the spelling in the module&rsquo;s <code>variable</code> blocks.</li>
+<li><strong><code>Unsupported attribute</code> on <code>module.NAME</code>.</strong> The module has no output with that name. Only outputs come out.</li>
+<li><strong>Running Terraform inside <code>modules/</code>.</strong> That folder is then treated as a root module of its own. Stay in the exercise folder.</li>
+<li><strong>Moving code without <code>moved</code> blocks.</strong> The plan destroys and creates. Read the last line of the plan before you type <code>yes</code>.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

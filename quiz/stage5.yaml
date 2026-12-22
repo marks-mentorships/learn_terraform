@@ -1,0 +1,120 @@
+topic: stage5
+questions:
+  - id: stage5_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You run Terraform in the folder `lake/`. It calls the folder `lake/modules/dataset`. Which one is the root module?"
+    options:
+      a: "`lake/modules/dataset`, because it holds the resources"
+      b: "`lake/`, because you run Terraform there"
+      c: "Both, because each holds `.tf` files"
+      d: "Neither, until you write a `module` block named root"
+    answer: b
+    explanation: |
+      Every folder of `.tf` files is a module. The one where you run Terraform is the root module. The folders it calls are child modules.
+    related_item: modules
+
+  - id: stage5_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A child module has `variable \"owner\"` without a default. How does the value get into it?"
+    options:
+      a: "The child reads `var.owner` from the root module by itself"
+      b: "An `output` block in the root module"
+      c: "You add `-var owner=An` to `terraform init`"
+      d: "An `owner` argument in the `module` block"
+    answer: d
+    explanation: |
+      The arguments of a `module` block set the child's variables. A child does not see the variables of the root module.
+    related_item: call_a_module
+
+  - id: stage5_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The module `bookings` has `output \"path\"` and a resource `local_file.readme`. The root module needs the folder path. What do you write?"
+    options:
+      a: "`module.bookings.path`"
+      b: "`module.bookings.local_file.readme`"
+      c: "`bookings.output.path`"
+      d: "`var.bookings.path`"
+    answer: a
+    explanation: |
+      Only outputs come out of a module, as `module.NAME.OUTPUT`. The root module cannot reach a resource inside it.
+    related_item: call_a_module
+
+  - id: stage5_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You added a second `module` block, and `terraform plan` says `Error: Module not installed`. What do you do?"
+    options:
+      a: "Run `terraform apply` to install it"
+      b: "Delete `terraform.tfstate` and plan again"
+      c: "Run `terraform init`, then plan again"
+      d: "Copy the module files into the root folder"
+    answer: c
+    explanation: |
+      `terraform init` records every module call. Run it again after you add a module block or change its `source` or `version`.
+    related_item: call_a_module
+
+  - id: stage5_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`module \"docs\"` uses `for_each` with the keys `bookings` and `listings`. The module holds `local_file.doc`. What is the address of the bookings file?"
+    options:
+      a: "`local_file.doc[\"bookings\"]`"
+      b: "`module.docs[\"bookings\"].local_file.doc`"
+      c: "`module.docs.bookings.local_file.doc[\"bookings\"]`"
+      d: "`docs.bookings.local_file.doc`"
+    answer: b
+    explanation: |
+      The address starts with `module.`, then the label of the call, then the key of `for_each`, then the address inside the module.
+    related_item: write_a_module
+
+  - id: stage5_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: |
+      You moved a resource into a module. The plan says:
+
+          # local_file.note will be destroyed
+          # module.handover.local_file.note will be created
+          Plan: 1 to add, 0 to change, 1 to destroy.
+
+      You want to keep the real file as it is. What do you add?
+    options:
+      a: "A `removed` block for `local_file.note`"
+      b: "`prevent_destroy = true` on the new resource"
+      c: "An `output` in the module for the file name"
+      d: "A `moved` block, old to new address"
+    answer: d
+    explanation: |
+      The code changed the address of the resource. A `moved` block says so, and the plan then shows 0 to add and 0 to destroy.
+    related_item: move_into_a_module
+
+  - id: stage5_07
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A module writes `filename = \"out/a.txt\"`. The module is in `modules/note`, and you run Terraform in the root folder. Where is the file written?"
+    options:
+      a: "`out/a.txt` below the root folder"
+      b: "`modules/note/out/a.txt`, next to the module"
+      c: "`.terraform/modules/out/a.txt`"
+      d: "In your home folder, as `out/a.txt`"
+    answer: a
+    explanation: |
+      A relative path is relative to the folder where you run Terraform. `path.module` is the module's own folder.
+    related_item: modules
+
+  - id: stage5_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which of these is the worst reason to write a module?"
+    options:
+      a: "You are copying the same three resources a second time"
+      b: "Each table needs the same file, folder and name rule"
+      c: "You want to put one resource in a folder of its own"
+      d: "Two teams need the same bucket setup with other names"
+    answer: c
+    explanation: |
+      A module for one resource adds a folder and a call but saves nothing. A module pays off when a group of resources is repeated.
+    related_item: modules
