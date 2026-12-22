@@ -1,0 +1,113 @@
+topic: stage9
+questions:
+  - id: stage9_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You save a plan, then edit `main.tf`, then run `terraform apply release.tfplan`. The state did not change. What is applied?"
+    options:
+      a: "The actions that are stored in the file"
+      b: "The new code, after a new plan and a question"
+      c: "Nothing, because Terraform sees that the code changed"
+      d: "Both the stored actions and then the new edit"
+    answer: a
+    explanation: |
+      A saved plan is applied exactly as it was made. Later edits of the code are not in it. Plan again to include them.
+    related_item: saved_plan
+
+  - id: stage9_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`terraform apply release.tfplan` says `Saved plan is stale`. Why?"
+    options:
+      a: "The plan file is older than one day"
+      b: "A `.tf` file was edited after the plan"
+      c: "The state changed after the plan was made"
+      d: "Someone changed a real file by hand, outside Terraform"
+    answer: c
+    explanation: |
+      Stale means the state has changed since the plan, for example by another apply. Time, code edits and changes by hand do not make a plan stale.
+    related_item: saved_plan
+
+  - id: stage9_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A plan in a pull request ends with `Plan: 6 to add, 4 to change, 1 to destroy.` What do you read first?"
+    options:
+      a: "The six new resources, from top to bottom"
+      b: "The one that is destroyed or replaced"
+      c: "The four changes in place"
+      d: "The list of providers"
+    answer: b
+    explanation: |
+      Destroy and replace can lose data, and you cannot undo that with Git. Find the `destroyed` or `must be replaced` line first.
+    related_item: team_workflow
+
+  - id: stage9_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A variable accepts only `dev` and `prod`. A test must pass when `staging` is refused. What goes in the `run` block?"
+    options:
+      a: "An `assert` with `var.environment != \"staging\"`"
+      b: "`command = destroy`"
+      c: "An `error_message` without a condition"
+      d: "`expect_failures = [var.environment]`"
+    answer: d
+    explanation: |
+      `expect_failures` says that the validation of this variable must fail. An `assert` is for values that are accepted.
+    related_item: write_a_test
+
+  - id: stage9_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `command = plan` in a `run` block change?"
+    options:
+      a: "The test only plans and builds nothing"
+      b: "The test saves a plan file for the reviewer"
+      c: "The test applies, and keeps what it built"
+      d: "The test checks only the formatting"
+    answer: a
+    explanation: |
+      Without it, a run applies: it builds real things and destroys them when the test ends.
+    related_item: write_a_test
+
+  - id: stage9_06
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What should dev and prod share?"
+    options:
+      a: "One state file, so both stay equal"
+      b: "One bucket, with two folders in it"
+      c: "The code, but never the state"
+      d: "Nothing, so write the code twice"
+    answer: c
+    explanation: |
+      The same code with different values, and a separate state for each: a folder or a backend key. An apply in dev then cannot touch prod.
+    related_item: team_workflow
+
+  - id: stage9_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A colleague sends you `release.tfplan`. The plan hides a password as `(sensitive value)`. How do you treat the file?"
+    options:
+      a: "Commit it, because the password is hidden"
+      b: "As a secret: the password is in it"
+      c: "As safe, because only its author can read it"
+      d: "As safe after it was applied once"
+    answer: b
+    explanation: |
+      `sensitive` hides a value on the screen only. `terraform show -json` on the file prints it.
+    related_item: team_workflow
+
+  - id: stage9_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You will use your own real AWS account for practice. What do you do before the first apply?"
+    options:
+      a: "Put your access keys in `providers.tf`"
+      b: "Turn off the confirmation question"
+      c: "Copy the state of your LocalStack lake"
+      d: "Set a budget alert"
+    answer: d
+    explanation: |
+      A budget alert tells you when money is spent. Also use a separate account, destroy at the end of the day, and keep keys out of code.
+    related_item: whats_next

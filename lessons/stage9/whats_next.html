@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What to learn next</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What to learn next</h1>
+<p>You have reached the end of the course. This short page says what you can do, what is missing, and where to go.</p>
+<h2>What you can do now</h2>
+<ul>
+<li>Read a plan, and spot the line that would delete data.</li>
+<li>Write and change a configuration with variables, <code>for_each</code> and modules.</li>
+<li>Explain what the state is, share it, import into it and handle drift.</li>
+<li>Build a data lake bucket with a least-privilege policy.</li>
+<li>Save a plan for review and test a configuration.</li>
+</ul>
+<h2>Before you use a real cloud account</h2>
+<p>LocalStack costs nothing, forgives mistakes and does not enforce IAM. A real account does none of that. Do these first:</p>
+<ul>
+<li>Set a <strong>budget alert</strong>, so you get a message when money is spent. It warns you; it does not stop the spending.</li>
+<li>Use a <strong>separate account</strong> for practice, never your company&rsquo;s.</li>
+<li>Run <code>terraform destroy</code> at the end of the day, and read what it lists.</li>
+<li>Put <strong>no keys in code</strong>. Not in <code>.tf</code> files, not in <code>.tfvars</code> files in Git.</li>
+</ul>
+<h2>Not covered here</h2>
+<ul>
+<li><strong>Provisioners</strong>: run scripts after a resource is made. Try other ways first.</li>
+<li><strong>Dynamic blocks</strong>: repeat a nested block inside a resource.</li>
+<li><strong>Workspaces</strong>: several states for one configuration.</li>
+<li><strong>Writing providers</strong>: how to teach Terraform a new system.</li>
+<li><strong>HCP Terraform</strong>: HashiCorp&rsquo;s hosted service for state, plans and applies.</li>
+<li><strong>Ephemeral values</strong> and <strong>write-only arguments</strong>: they keep secrets out of the state and the plan file.</li>
+</ul>
+<p><img alt="A map. The basics (terminal, git, SQL, Python, Docker) lead to the tool courses (Snowflake, Terraform, ingestion, CI/CD). Terraform is marked &quot;you are here&quot;. The tool courses lead to the capstone." src="../../images/stage9/whats_next/01_the_map.png" /></p>
+<h2>Terraform for data tools</h2>
+<p>Terraform is not only for AWS. Snowflake has a provider (<code>snowflakedb/snowflake</code>), and so has Databricks (<code>databricks/databricks</code>). BigQuery is part of the Google provider (<code>hashicorp/google</code>). The words stay the same: plan, apply, state.</p>
+<h2>Clean up</h2>
+<p>In the course folder:</p>
+<pre><code class="language-bash">terraform-learn reset
+</code></pre>
+<p>It asks before it does anything. If you say yes, it <strong>deletes your progress and your work in <code>playground/</code></strong>, removes the course&rsquo;s containers and volumes, and stops LocalStack. Copy anything you want to keep first.</p>
+<p>The downloaded providers stay in <code>.providers/</code>, about 850 MB. You may delete that folder. An exercise folder that used it then needs <code>terraform init</code> again.</p>
+<h2>Where to go next</h2>
+<ul>
+<li>The <strong>CI/CD course</strong> teaches how a server runs checks on every pull request. It does not use Terraform, but the idea is the same.</li>
+<li>The <strong>capstone</strong> builds one small analytics stack from end to end.</li>
+</ul>
+<p>Press <code>n</code> to take the last quiz.</p>
+</body>
+</html>

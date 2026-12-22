@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Review, test, apply</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Review, test, apply</h1>
+<p>Alone, you read the plan and type <code>yes</code>. In a team, someone else must see the change before it happens. This page shows the way from an idea to production.</p>
+<h2>The road to production</h2>
+<ol>
+<li>You make a <strong>branch</strong> and change the code.</li>
+<li>You open a <strong>pull request</strong>.</li>
+<li>The <strong>plan</strong> goes into the pull request, as a comment or a link.</li>
+<li>A colleague <strong>reviews</strong> the code and the plan.</li>
+<li>Someone, or a program, <strong>applies</strong> that plan.</li>
+</ol>
+<p><img alt="A conveyor belt with five stations: pull request, checks, plan posted as a comment, a person with a stamp, and apply. A file named tfplan rides the belt from the plan, past the review, to apply." src="../../images/stage9/team_workflow/01_the_belt.png" /></p>
+<h2>The checks in CI</h2>
+<p><strong>CI</strong> is a server that runs commands on every pull request. For Terraform it usually runs these, after <code>terraform init</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>It stops the change when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terraform fmt -check -recursive</code></td>
+<td>a file is not formatted</td>
+</tr>
+<tr>
+<td><code>terraform validate</code></td>
+<td>the configuration is not valid</td>
+</tr>
+<tr>
+<td><code>terraform test</code></td>
+<td>a test fails</td>
+</tr>
+<tr>
+<td><code>terraform plan -out=release.tfplan</code></td>
+<td>Terraform cannot make a plan</td>
+</tr>
+</tbody>
+</table>
+<p><code>fmt -check</code> changes nothing. It prints the names of the badly formatted files and ends with an error code.</p>
+<h2>A saved plan</h2>
+<p>A <strong>saved plan</strong> is a plan written to a file. Tuan saves one:</p>
+<pre><code class="language-bash">terraform plan -out=tuan.tfplan
+</code></pre>
+<pre><code>...
+Plan: 2 to add, 0 to change, 0 to destroy.
+...
+Saved the plan to: tuan.tfplan
+
+To perform exactly these actions, run the following command to apply:
+    terraform apply &quot;tuan.tfplan&quot;
+</code></pre>
+<p><code>terraform show tuan.tfplan</code> prints the plan again. The reviewer reads this. Then the file is applied:</p>
+<pre><code class="language-bash">terraform apply tuan.tfplan
+</code></pre>
+<pre><code>local_sensitive_file.env: Creating...
+local_file.owners: Creating...
+local_file.owners: Creation complete after 0s [id=9cdc1b4abaf3dfb034af8877d63b19b9581332e2]
+local_sensitive_file.env: Creation complete after 0s [id=76d6948c4e02f7ff067d437fff013a5b4d70dad5]
+
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+</code></pre>
+<p>Terraform asks no question. You already decided when you chose the file. It does exactly what the file holds, also if the code has changed since.</p>
+<p>A second apply of the same file is refused:</p>
+<pre><code>Error: Saved plan is stale
+
+The given plan file can no longer be applied because the state was changed by
+another operation after the plan was created.
+</code></pre>
+<p>A plan is <strong>stale</strong> when the state has changed after the plan was made. The first apply changed the state. Make a new plan and review it again.</p>
+<p>Stale is about the state only. If someone changes a real thing by hand after the plan, the state does not change, and Terraform does not refuse the file.</p>
+<h2>A plan file can hold secrets</h2>
+<p>In Tuan&rsquo;s folder, the password is a <code>sensitive</code> variable. <code>terraform show tuan.tfplan</code> hides it:</p>
+<pre><code>      + content              = (sensitive value)
+</code></pre>
+<p>The file itself still holds it:</p>
+<pre><code class="language-bash">terraform show -json tuan.tfplan | grep -o 'made-up-password' | head -1
+</code></pre>
+<pre><code>made-up-password
+</code></pre>
+<p>Protect a plan file like a password. Do not commit it to Git. Delete it after the apply.</p>
+<h2>Read destroy and replace first</h2>
+<p>A long plan is mostly harmless lines. Start with the last line. If the number &ldquo;to destroy&rdquo; is not 0, find every <code>destroyed</code> and <code>must be replaced</code> line.</p>
+<pre><code>  # local_file.owners must be replaced
+-/+ resource &quot;local_file&quot; &quot;owners&quot; {
+      ~ content              = &lt;&lt;-EOT # forces replacement
+          - bookings: Bao
+          + bookings: An
+        EOT
+...
+Plan: 1 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p><code>-/+</code> means destroy, then create. For a text file that is fine. For a database or a bucket full of data, stop and ask.</p>
+<h2>terraform test</h2>
+<p>A <strong>Terraform test</strong> is a file that ends in <code>.tftest.hcl</code>, usually in a folder <code>tests/</code>. It holds <code>run</code> blocks.</p>
+<ul>
+<li><code>command = plan</code> makes a plan only. Nothing is built.</li>
+<li>Without it, a run <strong>applies</strong>. It builds real things and destroys them when the test ends. A test on a folder with local files can overwrite and then delete them.</li>
+<li><code>variables</code> sets the input for this run.</li>
+<li><code>assert</code> has a <code>condition</code> that must be true, and an <code>error_message</code>.</li>
+<li><code>expect_failures</code> lists what must refuse the input. The run passes only when it does.</li>
+</ul>
+<p>Use <code>assert</code> for a good value. Use <code>expect_failures</code> for a bad one.</p>
+<h2>Worked example: test a greeting</h2>
+<p>This folder holds a small version of the <code>greeting</code> module, with a validation added. You run Terraform in it, so here it is the root module. <code>main.tf</code>:</p>
+<pre><code class="language-hcl">variable &quot;person&quot; {
+  type = string
+
+  validation {
+    condition     = var.person != &quot;&quot;
+    error_message = &quot;person must not be empty.&quot;
+  }
+}
+
+resource &quot;local_file&quot; &quot;hello&quot; {
+  filename = &quot;out/hello_${var.person}.txt&quot;
+  content  = &quot;Hello, ${var.person}\n&quot;
+}
+
+output &quot;file&quot; {
+  value = local_file.hello.filename
+}
+</code></pre>
+<p><code>tests/greeting.tftest.hcl</code>:</p>
+<pre><code class="language-hcl">run &quot;writes_the_file_for_hoa&quot; {
+  command = plan
+
+  variables {
+    person = &quot;hoa&quot;
+  }
+
+  assert {
+    condition     = output.file == &quot;out/hello_hoa.txt&quot;
+    error_message = &quot;The file has the wrong path.&quot;
+  }
+}
+</code></pre>
+<p>After <code>terraform init</code>:</p>
+<pre><code class="language-bash">terraform test
+</code></pre>
+<pre><code>tests/greeting.tftest.hcl... in progress
+  run &quot;writes_the_file_for_hoa&quot;... pass
+tests/greeting.tftest.hcl... tearing down
+tests/greeting.tftest.hcl... pass
+
+Success! 1 passed, 0 failed.
+</code></pre>
+<p>Now break the code: change <code>hello_</code> to <code>hi_</code> in <code>filename</code>, and run the test again.</p>
+<pre><code>tests/greeting.tftest.hcl... in progress
+  run &quot;writes_the_file_for_hoa&quot;... fail
+
+Error: Test assertion failed
+
+  on tests/greeting.tftest.hcl line 9, in run &quot;writes_the_file_for_hoa&quot;:
+   9:     condition     = output.file == &quot;out/hello_hoa.txt&quot;
+    ├────────────────
+    │ Diff:
+    │ --- actual
+    │ +++ expected
+    │ - &quot;out/hi_hoa.txt&quot;
+    │ + &quot;out/hello_hoa.txt&quot;
+
+
+The file has the wrong path.
+tests/greeting.tftest.hcl... tearing down
+tests/greeting.tftest.hcl... fail
+
+Failure! 0 passed, 1 failed.
+</code></pre>
+<p>Put <code>hello_</code> back. Then add a second run for a bad value:</p>
+<pre><code class="language-hcl">run &quot;refuses_an_empty_name&quot; {
+  command = plan
+
+  variables {
+    person = &quot;&quot;
+  }
+
+  expect_failures = [var.person]
+}
+</code></pre>
+<pre><code>...
+  run &quot;writes_the_file_for_hoa&quot;... pass
+  run &quot;refuses_an_empty_name&quot;... pass
+...
+Success! 2 passed, 0 failed.
+</code></pre>
+<p>If someone removes the validation, the second run fails with <code>Missing expected failure</code>.</p>
+<h2>Dev and prod</h2>
+<p><strong>Dev</strong> is where you try things. <strong>Prod</strong> is what people use. They run the same code with different values, and each has its <strong>own state</strong>. Two ways to get that:</p>
+<ul>
+<li><strong>A folder for each.</strong> <code>dev/</code> and <code>prod/</code> both call the same module.</li>
+<li><strong>A backend key for each.</strong> One folder, and <code>terraform init -reconfigure -backend-config="key=prod/terraform.tfstate"</code> picks the state.</li>
+</ul>
+<p>Terraform also has <strong>workspaces</strong>: several states for one configuration and one backend. The folder looks the same in each, so it is easy to apply to the wrong one. This course does not use them.</p>
+<h2>Your three exercises</h2>
+<ol>
+<li><strong>Apply a saved plan.</strong> Plan to a file, read it, apply it, and try to apply it again.</li>
+<li><strong>Write a test.</strong> The course opens <code>tests/naming.tftest.hcl</code>, but you run the commands one folder up, in the exercise folder.</li>
+<li><strong>The final exercise.</strong> Build a small data lake from a list of requirements. It needs Docker and LocalStack, as in Stages 6 to 8.</li>
+</ol>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>A plain <code>terraform apply</code> after saving a plan.</strong> It makes a new plan, which nobody reviewed. Give it the file name.</li>
+<li><strong>A test without <code>command = plan</code>.</strong> It builds and destroys real things.</li>
+<li><strong>An assert that is too weak.</strong> <code>startswith(output.file, "out/")</code> still passes when the name is wrong. Compare the whole value.</li>
+<li><strong>Committing a plan file.</strong> It can hold secrets.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
