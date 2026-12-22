@@ -107,7 +107,8 @@ Note: Objects have changed outside of Terraform
         }
 ...
 This is a refresh-only plan, so Terraform will not take any actions to undo
-these. ...
+these.
+...
 ```
 
 Read the arrow from left to right: the state had `reports`, the real bucket now has `scratch`.
@@ -133,9 +134,44 @@ Here the arrow reads: the real bucket has `scratch`, apply will set `reports`, w
 ![After a plan shows drift, the road splits. If the code is right, you apply and the real bucket goes back. If reality is right, you edit the code. Both roads end at No changes.](../../images/stage8/import_and_drift/01_two_ways_out_of_drift.png)
 
 - **The change was wrong.** Run `terraform apply`. The code wins.
-- **The change was right.** Write it into the code. Then `terraform plan` says `No changes`, and apply touches nothing real.
+- **The change was right.** Write it into the code. Then `terraform plan` has nothing to change.
 
 Terraform cannot know which one it is. Ask the person who made the change.
+
+## When the change was right
+
+Change `purpose = "reports"` to `purpose = "scratch"` in the code. Then plan:
+
+```
+aws_s3_bucket.reports: Refreshing state... [id=homestay-lesson8-reports]
+
+No changes. Your infrastructure matches the configuration.
+...
+```
+
+The code and the real bucket agree. The state file still holds the old value:
+
+```bash
+terraform state show aws_s3_bucket.reports
+```
+
+```
+...
+    tags                        = {
+        "purpose" = "reports"
+        "team"    = "data"
+    }
+...
+```
+
+`terraform apply -refresh-only` brings the state up to date too. Type `yes`:
+
+```
+...
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+```
+
+After it, `state show` says `"purpose" = "scratch"`.
 
 ## apply -refresh-only
 

@@ -77,6 +77,7 @@ endpoints                   = { s3 = &quot;http://localhost:4566&quot; }
 <pre><code>Error: Backend initialization required, please run &quot;terraform init&quot;
 
 Reason: Initial configuration of the requested backend &quot;s3&quot;
+...
 </code></pre>
 <p><code>init</code> sees the old state and asks what to do with it:</p>
 <pre><code>Initializing the backend...
@@ -151,8 +152,10 @@ Terraform state has been successfully unlocked!
 <p>Turn on <strong>versioning</strong> for it. The bucket then keeps old copies of the state, and you can get one back after a mistake. Also keep the bucket private: the state can hold secrets.</p>
 <h2>Older guides use DynamoDB</h2>
 <p>Many guides lock with a DynamoDB table and the argument <code>dynamodb_table</code>. Terraform now warns about it:</p>
-<pre><code>The parameter &quot;dynamodb_table&quot; is deprecated. Use parameter &quot;use_lockfile&quot;
+<pre><code>...
+The parameter &quot;dynamodb_table&quot; is deprecated. Use parameter &quot;use_lockfile&quot;
 instead.
+...
 </code></pre>
 <p><code>use_lockfile</code> needs Terraform 1.11 or newer to be a stable feature.</p>
 <h2>Reading another team&rsquo;s outputs</h2>

@@ -10,16 +10,16 @@ text('terraform.tfstate.tflock',1000,790,44);
 text('Who: an@an-laptop',1000,860,38,'middle',GREY);
 
 person(230,930,{s:0.7,pose:'think',look:1});
-text('Linh waits',230,1010,44);
-frame(40,170,540,200,'terminal','Linh');
-text('terraform plan',310,275,40);
-text('Error acquiring the state lock',310,335,34);
+text('Linh waits',230,985,44);
+frame(40,170,540,215,'terminal','Linh');
+text('terraform plan',310,295,40);
+text('Error acquiring the state lock',310,355,34);
 arrow([[420,600],[540,720],[650,770]]);
 
 person(1770,930,{s:0.7,pose:'rest',look:-1});
-text('An holds the lock',1770,1010,44);
-frame(1420,170,540,200,'terminal','An');
-text('terraform apply',1690,275,40);
-text('Enter a value:',1690,335,36);
+text('An holds the lock',1770,985,44);
+frame(1420,170,540,215,'terminal','An');
+text('terraform apply',1690,295,40);
+text('Enter a value:',1690,355,36);
 arrow([[1580,600],[1480,720],[1350,780]],{stroke:BLUE,strokeWidth:4});
 signature();

@@ -93,6 +93,7 @@ Linh already has a local state. After she adds the backend block, Terraform stop
 Error: Backend initialization required, please run "terraform init"
 
 Reason: Initial configuration of the requested backend "s3"
+...
 ```
 
 `init` sees the old state and asks what to do with it:
@@ -198,8 +199,10 @@ Turn on **versioning** for it. The bucket then keeps old copies of the state, an
 Many guides lock with a DynamoDB table and the argument `dynamodb_table`. Terraform now warns about it:
 
 ```
+...
 The parameter "dynamodb_table" is deprecated. Use parameter "use_lockfile"
 instead.
+...
 ```
 
 `use_lockfile` needs Terraform 1.11 or newer to be a stable feature.

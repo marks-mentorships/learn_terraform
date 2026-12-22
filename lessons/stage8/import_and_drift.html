@@ -113,7 +113,8 @@ based on the result of applying this configuration.
         }
 ...
 This is a refresh-only plan, so Terraform will not take any actions to undo
-these. ...
+these.
+...
 </code></pre>
 <p>Read the arrow from left to right: the state had <code>reports</code>, the real bucket now has <code>scratch</code>.</p>
 <p>The normal <code>terraform plan</code> shows the same fact with the arrow the other way round:</p>
@@ -132,9 +133,31 @@ Plan: 0 to add, 1 to change, 0 to destroy.
 <p><img alt="After a plan shows drift, the road splits. If the code is right, you apply and the real bucket goes back. If reality is right, you edit the code. Both roads end at No changes." src="../../images/stage8/import_and_drift/01_two_ways_out_of_drift.png" /></p>
 <ul>
 <li><strong>The change was wrong.</strong> Run <code>terraform apply</code>. The code wins.</li>
-<li><strong>The change was right.</strong> Write it into the code. Then <code>terraform plan</code> says <code>No changes</code>, and apply touches nothing real.</li>
+<li><strong>The change was right.</strong> Write it into the code. Then <code>terraform plan</code> has nothing to change.</li>
 </ul>
 <p>Terraform cannot know which one it is. Ask the person who made the change.</p>
+<h2>When the change was right</h2>
+<p>Change <code>purpose = "reports"</code> to <code>purpose = "scratch"</code> in the code. Then plan:</p>
+<pre><code>aws_s3_bucket.reports: Refreshing state... [id=homestay-lesson8-reports]
+
+No changes. Your infrastructure matches the configuration.
+...
+</code></pre>
+<p>The code and the real bucket agree. The state file still holds the old value:</p>
+<pre><code class="language-bash">terraform state show aws_s3_bucket.reports
+</code></pre>
+<pre><code>...
+    tags                        = {
+        &quot;purpose&quot; = &quot;reports&quot;
+        &quot;team&quot;    = &quot;data&quot;
+    }
+...
+</code></pre>
+<p><code>terraform apply -refresh-only</code> brings the state up to date too. Type <code>yes</code>:</p>
+<pre><code>...
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+</code></pre>
+<p>After it, <code>state show</code> says <code>"purpose" = "scratch"</code>.</p>
 <h2>apply -refresh-only</h2>
 <p><code>terraform apply -refresh-only</code> writes the new facts into the state. It changes nothing real. It also changes nothing in your code.</p>
 <p>So it does not accept a change by itself. After it, the state says <code>scratch</code>, the real bucket still says <code>scratch</code>, and the next plan still wants to set <code>reports</code>:</p>
