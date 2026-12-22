@@ -49,7 +49,7 @@ The four providers were the newest releases on registry.terraform.io on 2026-12-
 What was tested where:
 
 - macOS arm64, Terraform 1.17.3: all 37 exercises.
-- macOS arm64, Terraform 1.16.1: all Terraform-only exercises except `download_providers`, plus `move_state_to_s3` and `import_a_bucket`.
+- macOS arm64, Terraform 1.16.1: all 37 exercises, and the 24 other answers in `tests/test_solutions.py`.
 - macOS arm64, Terraform 1.11.4 (the lower limit): the same Terraform-only exercises, plus `warehouse_volume` and `protect_the_data`.
 - Linux arm64 container, Terraform 1.17.3, Python 3.13: the Terraform-only exercises.
 - Not tested: WSL itself, Linux x86_64, Docker Desktop (the Mac used OrbStack).

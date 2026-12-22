@@ -161,7 +161,7 @@ The first two lines are required. `out:` is relative to the course root. Then re
 ```bash
 cd drawings
 export PATH="$HOME/.nvm/versions/node/v22.23.2/bin:$PATH"
-npm ci                                               # once per clone; node_modules is not in git
+npm ci                                               # only when node_modules/ is missing; never while others render
 npx playwright install chromium-headless-shell       # once per computer
 node render.mjs src/stageN/<id>/NN_name.js           # always name the file; no argument renders all
 ```
@@ -198,7 +198,7 @@ Colours are `INK`, `GREY`, `BLUE` and `VIOLET`.
 - Do not edit `curriculum.yaml`, `seed/`, `verifier/`, `setup/`, `env.sh`, `data/` or the tests. If something there is wrong, say so in your report.
 - Stages 6 to 9 share one LocalStack container and fixed names. Two agents must not run the same exercise at the same time on one computer. Never stop `tf-localstack` while others work.
 - Do not run `terraform-learn reset`, the whole test suite, or `render.mjs` and `build_lessons.py` without a path while others work.
-- Run only one `terraform init` at a time on one clone: the provider cache is shared, and Terraform does not lock it.
+- Copy `providers.tf` and `.terraform.lock.hcl` from a seed of the same kind into every scratch folder. With the lock file, `terraform init` only reads the shared provider cache. Without it, init downloads again and overwrites the cache while others use it. For a folder without a lock file, such as `download_providers`, first set `TF_PLUGIN_CACHE_DIR` to an existing scratch folder of your own.
 - To try an exercise, use its own `playground/<id>/`. For a lesson's worked example, use a scratch folder outside the repo, with other container and bucket names than the exercises have. Remove what you made.
 - Never run a course file against a real AWS account.
 - Do not commit or push unless your task says so.
