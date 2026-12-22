@@ -189,7 +189,8 @@ One class, `TerraformVerifier`, key `terraform`, in `verifier/terraform.py`. It 
 | `output` | an output is in the state with this value, or is sensitive | same |
 | `clean_plan` | a plan has no changes to resources or outputs | `terraform plan -out`, then `terraform show -json` |
 | `plan_with` | a plan with other variables gives these values, only these resources, these changes, or this error; `destroy: true` plans a destroy | same |
-| `config_refers` | an argument uses a reference, not a typed-in value | the `configuration` part of the plan JSON |
+| `config_refers` | an argument uses a reference, not a typed-in value; with lists, one of the arguments uses one of the references | the `configuration` part of the plan JSON |
+| `no_default` | a variable is declared and has no default | same |
 | `previous_state` | the state before the last change held this resource, with another value for `differs` | `terraform.tfstate.backup` |
 | `destroyed` | resources existed and are all gone | `terraform.tfstate` and its backup |
 | `file` | a file (or folder) exists, has this text, matches, or is absent | |
@@ -204,7 +205,7 @@ One class, `TerraformVerifier`, key `terraform`, in `verifier/terraform.py`. It 
 | `s3_keys` | a bucket holds these keys | same |
 | `policy_allows` | a stored policy allows and refuses these action and resource pairs | same, then worked out in Python |
 
-An expected value may be plain, `{json: value}` (the attribute is a JSON text; compare what it means, not its spaces) or `{contains: [...]}`. A list with one element counts as that element, because IAM accepts both.
+An expected value may be plain, `{json: value}` (the attribute is a JSON text; compare what it means, not its spaces) or `{contains: [...]}`. A list with one element counts as that element, because IAM accepts both. For the same reason, step `0` of a path into a single object is the object itself. `null` means that nothing is there.
 
 `policy_allows` knows Effect, Action and Resource. It refuses a policy with conditions or NotAction, because it cannot judge one.
 
@@ -1029,7 +1030,7 @@ resource "local_file" "config" {
 
 **Solution.** Two variable blocks, var.environment and var.retention_days in the resource, a one-line terraform.tfvars. Run: `tests/solutions/input_variables.sh`.
 
-**Check.** works for prod (`plan_with`); retention_days can be set (`plan_with`); terraform.tfvars sets dev (`file`); dev is applied (`state_resource`); nothing left to change (`clean_plan`).
+**Check.** environment has no default (`no_default`); works for prod (`plan_with`); retention_days can be set (`plan_with`); terraform.tfvars sets dev (`file`); dev is applied (`state_resource`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** a plan with -var environment=prod fails: the variable is not declared.
 
@@ -1372,7 +1373,7 @@ locals {
 
 **Solution.** docker_image.nginx and docker_container.docs with ports and upload. Run: `tests/solutions/first_container.sh`.
 
-**Check.** docker_container.docs image uses docker_image.nginx.image_id (`config_refers`); tf-docs is running (`docker_inspect`); the page answers on port 8088 (`http_get`); nothing left to change (`clean_plan`).
+**Check.** docker_container.docs image uses docker_image.nginx.image_id (`config_refers`); tf-docs is running (`docker_inspect`); port 8088 is open only on this computer (`docker_inspect`); the page answers on port 8088 (`http_get`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** there is no container.
 
@@ -1932,7 +1933,7 @@ data "aws_caller_identity" "me" {}
 
 **Solution.** Port 4566 in three endpoints, one output. Run: `tests/solutions/start_localstack.sh`.
 
-**Check.** LocalStack 4.14.0 is running (`docker_inspect`); the account is LocalStack's (`output`); nothing left to change (`clean_plan`).
+**Check.** LocalStack 4.14.0 is running (`docker_inspect`); no endpoint uses the wrong port (`file`); the account is LocalStack's (`output`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** nothing listens on port 9999, so reading the account fails.
 
@@ -2094,11 +2095,11 @@ resource "aws_s3_bucket" "lake" {
 
 **Solution.** aws_s3_object.bookings with fileset and filemd5, apply, append one line, apply. Run: `tests/solutions/upload_the_data.sh`.
 
-**Check.** the three CSV files, and only those (`s3_keys`); the added line is in the bucket (`docker_exec`); nothing left to change (`clean_plan`).
+**Check.** the three CSV files, and only those (`s3_keys`); Terraform notices when a file changes (`config_refers`); the added line is in the bucket (`docker_exec`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** the bucket is empty.
 
-**Also fails.** No etag: the second apply does not upload the changed file. Also `*` instead of `*.csv`: notes.txt is uploaded.
+**Also fails.** No etag: the second apply does not upload the changed file. The rule on `etag` also catches this when the line was added before the first apply. Also `*` instead of `*.csv`: notes.txt is uploaded.
 
 **Hints.**
 
@@ -2185,7 +2186,7 @@ data "aws_iam_policy_document" "analysts" {
 
 **Untouched scaffold fails:** the policy does not exist.
 
-**Also fails.** GetObject on `/*` (bronze becomes readable), GetObject on `silver/*` too, and GetObject on the bucket arn (nothing becomes readable).
+**Also fails.** GetObject on `/*` (bronze becomes readable), GetObject on `silver/*` too, and GetObject on the bucket arn (nothing becomes readable). `s3:Get*` instead of `s3:GetObject`, `/gold*` instead of `/gold/*`, and a statement that writes to another layer.
 
 **Hints.**
 
@@ -2259,6 +2260,8 @@ data "aws_iam_policy_document" "trust" {
 
 **Untouched scaffold fails:** the role does not exist.
 
+**Also fails.** A second trust statement that lets anyone take the role, and `effect = "Deny"`.
+
 **Hints.**
 
 1. You need three pieces: a trust document that says who may take the role, the role, and a line that hangs the ready policy on the role. The lesson's worked example has all three for another service.
@@ -2330,7 +2333,7 @@ resource "aws_iam_policy" "loader" {
 
 **Check.** exactly the loader's job (`policy_allows`); nothing left to change (`clean_plan`).
 
-**Also fails.** Reading `silver/` as well as `bronze/`.
+**Also fails.** Reading `silver/` as well as `bronze/`, writing `gold/` as well as `silver/`, and `s3:Put*` instead of `s3:PutObject`.
 
 **Untouched scaffold fails:** the policy allows deleting.
 
@@ -2778,8 +2781,9 @@ resource "local_file" "release" {
 #   - terraform.tfvars sets it to prod.
 # Storage
 #   - aws_s3_bucket.lake, named "homestay-final-<env>", with the tag environment = <env>
-#   - The bucket has versioning on, and all four public access switches on.
-#   - Every CSV file in data/ is an object under bronze/bookings/, made with one resource.
+#   - The bucket has versioning on.
+#   - aws_s3_bucket_public_access_block.lake turns all four public access switches on.
+#   - aws_s3_object.bookings puts every CSV file in data/ under bronze/bookings/.
 #     Terraform notices when a file changes.
 # Access
 #   - A policy "homestay-final-<env>-read": list the bucket and read bronze/. Nothing else.
@@ -2794,9 +2798,11 @@ resource "local_file" "release" {
 
 **Solution.** About 110 lines: the variable, local.name, bucket, versioning, public access block, objects, two policy documents, policy, role, attachment, two outputs. Run: `tests/solutions/final_lake.sh`.
 
-**Check.** refuses another environment (`plan_with`); names follow the variable (`plan_with`); versioning is on (`aws`); public access is blocked (`aws`); the three files are in bronze (`s3_keys`); the policy reads bronze, nothing else (`policy_allows`); only Glue may take the role (`aws`); the policy is attached (`aws`); output bucket_name (`output`); output role_arn (`output`); formatted with terraform fmt (`fmt`); nothing left to change (`clean_plan`).
+**Check.** environment has no default (`no_default`); refuses another environment (`plan_with`); names follow the variable (`plan_with`); versioning is on (`aws`); public access is blocked (`aws`); your code sets the four switches (`state_resource`), because LocalStack also turns them on by itself; the three files are in bronze (`s3_keys`); Terraform notices when a file changes (`config_refers`); the policy reads bronze, nothing else (`policy_allows`); only Glue may take the role (`aws`); the policy is attached (`aws`); output bucket_name (`output`); output role_arn (`output`); formatted with terraform fmt (`fmt`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** there is no variable and no resource.
+
+**Also fails.** No public access block in the code, no `etag` or `source_hash`, a default for the variable, a policy that also deletes, and `s3:ListBucket` on `*`.
 
 **Hints.**
 

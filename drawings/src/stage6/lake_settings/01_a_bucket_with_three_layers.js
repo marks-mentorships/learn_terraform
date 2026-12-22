@@ -6,12 +6,12 @@ rect(160,130,1200,930,{strokeWidth:4.5});
 line(160,480,1360,480);line(160,720,1360,720);
 
 // lock on the door
-rect(1500,230,150,120,{strokeWidth:4});
-curve([[1530,230],[1532,160],[1575,135],[1618,160],[1620,230]],{strokeWidth:4});
-ell(1575,285,26,32,{fill:INK,fillStyle:'solid'});
-text('public access block',1575,420,44);
-text('four switches, all on',1575,475,40,'middle',GREY);
-arrow([[1485,290],[1430,300],[1375,310]]);
+rect(1575,230,150,120,{strokeWidth:4});
+curve([[1605,230],[1607,160],[1650,135],[1693,160],[1695,230]],{strokeWidth:4});
+ell(1650,285,26,32,{fill:INK,fillStyle:'solid'});
+text('public access block',1650,420,44);
+text('four switches, all on',1650,475,40,'middle',GREY);
+arrow([[1560,290],[1470,300],[1375,310]]);
 
 text('bronze/',200,200,48,'start');
 text('as it arrived',1320,200,40,'end',GREY);

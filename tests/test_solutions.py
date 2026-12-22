@@ -33,9 +33,20 @@ TRUST_JSON = '''jsonencode({
       Principal = { Service = ["glue.amazonaws.com"] }
     }]
   })'''
+ANYONE = '}, { Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = "*" } }'
 TRUST_DOCUMENT = "data.aws_iam_policy_document.trust.json"
 MOVED = "moved {\n  from = random_pet.bucket\n  to   = random_pet.lake_name\n}\n"
 REMOVED = "removed {\n  from = local_file.campaigns\n  lifecycle {\n    destroy = false\n  }\n}\n"
+PUBLIC_ACCESS_BLOCK = '''resource "aws_s3_bucket_public_access_block" "lake" {
+  bucket = aws_s3_bucket.lake.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+'''
 ETAG = '  etag   = filemd5("data/${each.value}")\n'
 GOLD = '"${local.bucket_arn}/gold/*"'
 TAG = '''    team        = "data"\\n    cost_center = "FIN-42"\\n'''
@@ -70,6 +81,25 @@ VARIANTS = [
     ("move_state_to_s3", "no use_lockfile", False, {"    use_lockfile = true\n": ""}, ""),
     ("undo_the_drift", "not applied again", False, {"answers.txt\n" + APPLY: "answers.txt\n"}, ""),
     ("keep_the_change", "old code applied", False, {TAG: '    team = "data"\\n', "-refresh-only ": ""}, ""),
+    ("input_variables", "a default", False, {"such as dev or prod\"\n": "such as dev or prod\"\n  default = \"dev\"\n"}, ""),
+    ("first_container", "open to the network", False, {'    ip       = "127.0.0.1"\n': ""}, ""),
+    ("start_localstack", "only sts fixed", False,
+     {'"localhost:9999", "localhost:4566"': """'sts = "http://localhost:9999', 'sts = "http://localhost:4566'"""}, ""),
+    ("upload_the_data", "no etag, line added first", False, {ETAG: "", "terraform init\n" + APPLY: "terraform init\n"}, ""),
+    ("read_only_policy", "s3:Get*", False, {'"s3:GetObject"': '"s3:Get*"'}, ""),
+    ("read_only_policy", "gold*", False, {"/gold/*": "/gold*"}, ""),
+    ("role_for_the_pipeline", "anyone may take it too", False, {TRUST_DOCUMENT: TRUST_JSON.replace("}]", ANYONE + "]")}, ""),
+    ("role_for_the_pipeline", "Deny", False, {TRUST_DOCUMENT: TRUST_JSON.replace("Allow", "Deny")}, ""),
+    ("role_for_the_pipeline", "one statement, no list", True,
+     {TRUST_DOCUMENT: TRUST_JSON.replace("[{", "{").replace("}]", "}")}, ""),
+    ("tighten_a_policy", "gold writable too", False,
+     {'["${local.bucket_arn}/silver/*"]': '["${local.bucket_arn}/silver/*", "${local.bucket_arn}/gold/*"]'}, ""),
+    ("final_lake", "no public access block", False, {PUBLIC_ACCESS_BLOCK: ""}, ""),
+    ("final_lake", "no etag", False, {ETAG: ""}, ""),
+    ("final_lake", "source_hash and each.key", True, {ETAG: '  source_hash = filemd5("data/${each.key}")\n'}, ""),
+    ("final_lake", "default prod", False, {"  type = string\n": '  type = string\n  default = "prod"\n'}, ""),
+    ("final_lake", "may delete too", False, {'["s3:GetObject"]': '["s3:GetObject", "s3:DeleteObject"]'}, ""),
+    ("final_lake", "lists every bucket", False, {"[aws_s3_bucket.lake.arn]": '["*"]'}, ""),
     ("saved_plan", "not applied", False, {"terraform apply release.tfplan": ""}, ""),
     ("write_a_test", "weak assert", False,
      {'output.bucket_name == "homestay-lake-dev"': 'startswith(output.bucket_name, "homestay")'}, ""),
@@ -77,8 +107,10 @@ VARIANTS = [
 
 
 def needs_docker(item_id: str) -> bool:
-    lock = ROOT / "seed" / item_id / ".terraform.lock.hcl"
-    return lock.is_file() and any(name in lock.read_text() for name in ("kreuzwerker/docker", "hashicorp/aws"))
+    # download_providers has no lock file. move_state_to_s3 has no AWS provider, but its setup.sh uses LocalStack.
+    seed = ROOT / "seed" / item_id
+    files = [f.read_text() for f in (seed / ".terraform.lock.hcl", seed / "setup.sh") if f.is_file()]
+    return any(name in text for text in files for name in ("kreuzwerker/docker", "hashicorp/aws", "docker exec"))
 
 
 def case(item_id: str, *rest, name: str = ""):

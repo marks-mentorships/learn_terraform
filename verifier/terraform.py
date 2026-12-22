@@ -46,6 +46,8 @@ def _clean_env() -> dict:
 def _dig(data, path: str):
     """`a.b.0.c` into nested dicts and lists. A missing step gives None."""
     for key in path.split("."):
+        if key == "0" and isinstance(data, dict):
+            continue  # IAM accepts one statement without a list around it
         try:
             data = data[int(key)] if isinstance(data, list) else data[key]
         except (KeyError, IndexError, TypeError, ValueError):
@@ -244,15 +246,25 @@ def plan_with(rule, ws):
 
 
 def config_refers(rule, ws):
-    """The configuration uses `to` inside `argument` of `address`, not a typed-in value."""
+    """The configuration uses `to` inside `argument` of `address`, not a typed-in value. A list means: one of these."""
+    arguments, targets = ([x] if isinstance(x, str) else x for x in (rule["argument"], rule["to"]))
     resources = ws.plan()["configuration"]["root_module"].get("resources", [])
     block = next((r for r in resources if r["address"] == rule["address"]), None)
     if not block:
         raise CheckError(f"{rule['address']} is not in your configuration")
     # An argument is {"references": [...]}. A nested block is a list of such arguments.
-    found = json.dumps(block.get("expressions", {}).get(rule["argument"], {}))
-    if json.dumps(rule["to"]) not in found:
-        raise CheckError(f"{rule['address']}: {rule['argument']} must use {rule['to']}")
+    found = json.dumps([block.get("expressions", {}).get(a) for a in arguments])
+    if not any(json.dumps(to) in found for to in targets):
+        raise CheckError(f"{rule['address']}: {arguments[0]} must use {targets[0]}")
+
+
+def no_default(rule, ws):
+    """Every plan must be given this variable."""
+    found = ws.plan()["configuration"]["root_module"].get("variables", {}).get(rule["variable"])
+    if found is None:
+        raise CheckError(f'variable "{rule["variable"]}" is not in your configuration')
+    if "default" in found:
+        raise CheckError(f'variable "{rule["variable"]}" must not have a default')
 
 
 def previous_state(rule, ws):
@@ -440,7 +452,7 @@ def tests_pass(rule, ws):
 
 
 RULES = {rule.__name__: rule for rule in (
-    providers, fmt, validate, state_resource, state_addresses, output, clean_plan, plan_with, config_refers,
+    providers, fmt, validate, state_resource, state_addresses, output, clean_plan, plan_with, config_refers, no_default,
     previous_state, destroyed, file, answer, docker_inspect, docker_exec, docker_logs, http_get, aws, s3_keys,
     policy_allows, saved_plan, tests_pass)}
 

@@ -8,8 +8,9 @@
 #   - terraform.tfvars sets it to prod.
 # Storage
 #   - aws_s3_bucket.lake, named "homestay-final-<env>", with the tag environment = <env>
-#   - The bucket has versioning on, and all four public access switches on.
-#   - Every CSV file in data/ is an object under bronze/bookings/, made with one resource.
+#   - The bucket has versioning on.
+#   - aws_s3_bucket_public_access_block.lake turns all four public access switches on.
+#   - aws_s3_object.bookings puts every CSV file in data/ under bronze/bookings/.
 #     Terraform notices when a file changes.
 # Access
 #   - A policy "homestay-final-<env>-read": list the bucket and read bronze/. Nothing else.

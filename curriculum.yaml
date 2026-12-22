@@ -224,6 +224,7 @@ stages:
         verifier: terraform
         terraform_checks:
           rules:
+            - {type: "no_default", name: "environment has no default", variable: "environment"}
             - {type: "plan_with", name: "works for prod", vars: {"environment": "prod"}, resources: {"local_file.config": {"filename": "lake/prod/config.json", "content": {"json": {"environment": "prod", "retention_days": 30}}}}}
             - {type: "plan_with", name: "retention_days can be set", vars: {"environment": "dev", "retention_days": 7}, resources: {"local_file.config": {"content": {"json": {"environment": "dev", "retention_days": 7}}}}}
             - {type: "file", name: "terraform.tfvars sets dev", path: "terraform.tfvars", matches: "^\\s*environment\\s*=\\s*\"dev\""}
@@ -317,6 +318,7 @@ stages:
           rules:
             - {type: "config_refers", name: "docker_container.docs image uses docker_image.nginx.image_id", address: "docker_container.docs", argument: "image", to: "docker_image.nginx.image_id"}
             - {type: "docker_inspect", name: "tf-docs is running", object: "tf-docs", values: {"State.Running": true}}
+            - {type: "docker_inspect", name: "port 8088 is open only on this computer", object: "tf-docs", values: {"HostConfig.PortBindings.80/tcp.0.HostIp": "127.0.0.1"}}
             - {type: "http_get", name: "the page answers on port 8088", url: "http://127.0.0.1:8088", expect: "Homestay data catalogue"}
             - {type: "clean_plan", name: "nothing left to change"}
 
@@ -440,6 +442,7 @@ stages:
         terraform_checks:
           rules:
             - {type: "docker_inspect", name: "LocalStack 4.14.0 is running", object: "tf-localstack", values: {"State.Running": true, "Config.Image": "localstack/localstack:4.14.0"}}
+            - {type: "file", name: "no endpoint uses the wrong port", path: "main.tf", matches: "\\A(?![\\s\\S]*localhost:9999)", message: "Fix all three endpoints, not only sts."}
             - {type: "output", name: "the account is LocalStack's", output: "account_id", value: "000000000000"}
             - {type: "clean_plan", name: "nothing left to change"}
 
@@ -487,6 +490,7 @@ stages:
         terraform_checks:
           rules:
             - {type: "s3_keys", name: "the three CSV files, and only those", bucket: "homestay-lake-raw", keys: ["bronze/bookings/bookings_2020-01.csv", "bronze/bookings/bookings_2020-02.csv", "bronze/bookings/bookings_2020-03.csv"], exact: true}
+            - {type: "config_refers", name: "Terraform notices when a file changes", address: "aws_s3_object.bookings", argument: ["etag", "source_hash"], to: ["each.value", "each.key"]}
             - {type: "docker_exec", name: "the added line is in the bucket", container: "tf-localstack", cmd: "awslocal s3 cp s3://homestay-lake-raw/bronze/bookings/bookings_2020-03.csv -", expect: "^301,5,2,2020-03-31 23:00:00,1,26\\.00$", message: "Add the line to data/bookings_2020-03.csv, then apply again."}
             - {type: "clean_plan", name: "nothing left to change"}
 
@@ -507,7 +511,7 @@ stages:
         verifier: terraform
         terraform_checks:
           rules:
-            - {type: "policy_allows", name: "lists the bucket and reads gold, nothing else", policy: "homestay-gold-read", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-lake"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze/bookings.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-lake"], ["s3:ListBucket", "arn:aws:s3:::payroll"]]}
+            - {type: "policy_allows", name: "lists the bucket and reads gold, nothing else", policy: "homestay-gold-read", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-lake"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze/bookings.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-lake"], ["s3:ListBucket", "arn:aws:s3:::payroll"], ["s3:ListBucket", "arn:aws:s3:::homestay-lake-prod"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold-old/a.csv"], ["s3:GetObjectAcl", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:GetBucketPolicy", "arn:aws:s3:::homestay-lake"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"]]}
             - {type: "config_refers", name: "aws_iam_policy.analysts policy uses data.aws_iam_policy_document.analysts.json", address: "aws_iam_policy.analysts", argument: "policy", to: "data.aws_iam_policy_document.analysts.json"}
             - {type: "clean_plan", name: "nothing left to change"}
 
@@ -520,7 +524,7 @@ stages:
         verifier: terraform
         terraform_checks:
           rules:
-            - {type: "aws", name: "only Glue may take the role", args: "iam get-role --role-name homestay-pipeline", values: {"Role.AssumeRolePolicyDocument.Statement.0.Principal.Service": "glue.amazonaws.com", "Role.AssumeRolePolicyDocument.Statement.0.Action": "sts:AssumeRole"}}
+            - {type: "aws", name: "only Glue may take the role", args: "iam get-role --role-name homestay-pipeline", values: {"Role.AssumeRolePolicyDocument.Statement.0.Principal.Service": "glue.amazonaws.com", "Role.AssumeRolePolicyDocument.Statement.0.Action": "sts:AssumeRole", "Role.AssumeRolePolicyDocument.Statement.0.Effect": "Allow", "Role.AssumeRolePolicyDocument.Statement.0.Principal.AWS": null, "Role.AssumeRolePolicyDocument.Statement.1": null}}
             - {type: "aws", name: "the policy is attached", args: "iam list-attached-role-policies --role-name homestay-pipeline", values: {"AttachedPolicies.0.PolicyName": "homestay-pipeline-write"}}
             - {type: "config_refers", name: "aws_iam_role_policy_attachment.pipeline policy_arn uses aws_iam_policy.write_silver.arn", address: "aws_iam_role_policy_attachment.pipeline", argument: "policy_arn", to: "aws_iam_policy.write_silver.arn"}
             - {type: "clean_plan", name: "nothing left to change"}
@@ -535,7 +539,7 @@ stages:
         quiz:     quiz/stage7.yaml
         terraform_checks:
           rules:
-            - {type: "policy_allows", name: "exactly the loader's job", policy: "homestay-loader", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-lake"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/silver/a.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-lake"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold/a.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:ListBucket", "arn:aws:s3:::payroll"]]}
+            - {type: "policy_allows", name: "exactly the loader's job", policy: "homestay-loader", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-lake"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/silver/a.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-lake"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold/a.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:ListBucket", "arn:aws:s3:::payroll"], ["s3:ListBucket", "arn:aws:s3:::homestay-lake-prod"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/gold/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze-old/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/silver-old/a.csv"], ["s3:GetObjectAcl", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:PutObjectAcl", "arn:aws:s3:::homestay-lake/silver/a.csv"]]}
             - {type: "clean_plan", name: "nothing left to change"}
 
   - id: stage_8_team_state
@@ -649,13 +653,16 @@ stages:
         verifier: terraform
         terraform_checks:
           rules:
+            - {type: "no_default", name: "environment has no default", variable: "environment"}
             - {type: "plan_with", name: "refuses another environment", vars: {"environment": "staging"}, error: "Invalid value for variable"}
             - {type: "plan_with", name: "names follow the variable", vars: {"environment": "dev"}, resources: {"aws_s3_bucket.lake": {"bucket": "homestay-final-dev", "tags.environment": "dev"}}}
             - {type: "aws", name: "versioning is on", args: "s3api get-bucket-versioning --bucket homestay-final-prod", values: {"Status": "Enabled"}}
             - {type: "aws", name: "public access is blocked", args: "s3api get-public-access-block --bucket homestay-final-prod", values: {"PublicAccessBlockConfiguration.BlockPublicAcls": true, "PublicAccessBlockConfiguration.IgnorePublicAcls": true, "PublicAccessBlockConfiguration.BlockPublicPolicy": true, "PublicAccessBlockConfiguration.RestrictPublicBuckets": true}}
+            - {type: "state_resource", name: "your code sets the four switches", address: "aws_s3_bucket_public_access_block.lake"}
             - {type: "s3_keys", name: "the three files are in bronze", bucket: "homestay-final-prod", keys: ["bronze/bookings/bookings_2020-01.csv", "bronze/bookings/bookings_2020-02.csv", "bronze/bookings/bookings_2020-03.csv"], exact: true}
-            - {type: "policy_allows", name: "the policy reads bronze, nothing else", policy: "homestay-final-prod-read", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-final-prod"], ["s3:GetObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-final-prod/silver/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-final-prod/gold/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-final-prod"]]}
-            - {type: "aws", name: "only Glue may take the role", args: "iam get-role --role-name homestay-final-prod", values: {"Role.AssumeRolePolicyDocument.Statement.0.Principal.Service": "glue.amazonaws.com", "Role.AssumeRolePolicyDocument.Statement.0.Action": "sts:AssumeRole"}}
+            - {type: "config_refers", name: "Terraform notices when a file changes", address: "aws_s3_object.bookings", argument: ["etag", "source_hash"], to: ["each.value", "each.key"]}
+            - {type: "policy_allows", name: "the policy reads bronze, nothing else", policy: "homestay-final-prod-read", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-final-prod"], ["s3:GetObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-final-prod/silver/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-final-prod/gold/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-final-prod"], ["s3:DeleteObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-final-prod/silver/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-final-prod/gold/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-final-prod/bronze-old/a.csv"], ["s3:GetObjectAcl", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"], ["s3:ListBucket", "arn:aws:s3:::payroll"]]}
+            - {type: "aws", name: "only Glue may take the role", args: "iam get-role --role-name homestay-final-prod", values: {"Role.AssumeRolePolicyDocument.Statement.0.Principal.Service": "glue.amazonaws.com", "Role.AssumeRolePolicyDocument.Statement.0.Action": "sts:AssumeRole", "Role.AssumeRolePolicyDocument.Statement.0.Effect": "Allow", "Role.AssumeRolePolicyDocument.Statement.0.Principal.AWS": null, "Role.AssumeRolePolicyDocument.Statement.1": null}}
             - {type: "aws", name: "the policy is attached", args: "iam list-attached-role-policies --role-name homestay-final-prod", values: {"AttachedPolicies.0.PolicyName": "homestay-final-prod-read"}}
             - {type: "output", name: "output bucket_name", output: "bucket_name", value: "homestay-final-prod"}
             - {type: "output", name: "output role_arn", output: "role_arn", value: "arn:aws:iam::000000000000:role/homestay-final-prod"}

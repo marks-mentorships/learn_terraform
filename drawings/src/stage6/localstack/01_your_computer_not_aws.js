@@ -6,7 +6,7 @@
 rect(60,90,1260,820,{strokeWidth:2.4,stroke:GREY});
 text('your computer',90,150,44,'start',GREY);
 
-highlight(110,590,590,62);
+highlight(110,568,590,60);
 let y=frame(100,250,610,500,'editor','main.tf');
 lines(['provider "aws" {','  access_key = "test"','  secret_key = "test"','  endpoints {','    s3 = "http://localhost:4566"','  }','}'],120,y+65,36,56);
 
@@ -18,7 +18,8 @@ cyl(975,y+190,210,170);
 text('homestay-demo',1080,y+405,36);
 
 arrow([[720,480],[790,470],[868,478]],{stroke:BLUE,strokeWidth:5});
-text('plan, apply',795,430,40,'middle',BLUE);
+text('plan,',795,386,40,'middle',BLUE);
+text('apply',795,434,40,'middle',BLUE);
 
 // real AWS, never reached
 ell(1700,480,460,240);

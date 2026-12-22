@@ -147,7 +147,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.
 
 Two places tell you what happens to the resource: the `#` line above it (`must be replaced`) and the symbol in front of the word `resource` (`-/+`). The `~` inside the block only marks the arguments that get a new value.
 
-`# forces replacement` marks the argument that cannot be changed in place. A `local_file` is always replaced. Other resources differ. An S3 bucket (Stage 6) can change its tags in place, but it cannot be renamed. A new name means a new, empty bucket, and the old one must be destroyed. If it still holds files, the apply stops with the error `BucketNotEmpty`. With the setting `force_destroy = true`, the files are deleted with the bucket.
+`# forces replacement` marks the argument that cannot be changed in place. A `local_file` is always replaced. Other resources differ. An S3 bucket (Stage 6) can change its tags in place, but it cannot be renamed. A new name means a new, empty bucket, and the old one must be destroyed. If it still holds files that Terraform does not manage, the apply stops with the error `BucketNotEmpty`. With the setting `force_destroy = true`, those files are deleted with the bucket.
 
 ## Common mistakes
 

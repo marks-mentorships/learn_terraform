@@ -95,6 +95,8 @@ bronze/config/fees.csv	False	44
 
 **Without `etag`, Terraform does not see that the content changed.** The path in `source` is the same, so the plan says `No changes`. The bucket keeps the old file.
 
+On real AWS, `etag` does not work for objects that are encrypted with a KMS key, or for large files (over 16 MB). Use `source_hash = filemd5(...)` there. It does the same job.
+
 ## Many files
 
 `fileset(folder, pattern)` returns the names of the files that match:

@@ -14,7 +14,7 @@ text('who may take the role:',640,195,36);
 text('glue.amazonaws.com',640,255,36);
 person(640,900,{s:0.62,look:-1});
 text('the doorman',640,990,44);
-arrow([[470,520],[540,420],[660,345],[810,350],[910,330],[960,300]],{stroke:BLUE});
+arrow([[470,520],[540,420],[660,345],[810,350],[860,335],[905,315]],{stroke:BLUE});
 
 // the role as a hat
 text('role',1100,100,52);
@@ -25,7 +25,7 @@ text('homestay-gold-reader',1100,390,40);
 
 // the card: the policy
 line(1100,410,1100,480,{strokeWidth:2.4});
-highlight(855,605,490,130);
+highlight(855,605,490,150);
 rect(840,480,520,300);
 text('policy (the card)',1100,545,44);
 line(860,575,1340,575,{strokeWidth:2,stroke:GREY});
