@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Reading and writing HCL</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Reading and writing HCL</h1>
+<p>Terraform files end in <code>.tf</code>. Their language is called <strong>HCL</strong>.</p>
+<h2>Blocks</h2>
+<p>A <strong>block</strong> has a type, some labels and a body between <code>{</code> and <code>}</code>.</p>
+<p><img alt="The block resource local_file readme with four labels: resource is the block type, local_file is the resource type, readme is your own name, and filename = lake/README.md is an argument. The last two labels join into the address local_file.readme." src="../../images/stage0/hcl_syntax/01_parts_of_a_block.png" /></p>
+<p>In a <code>resource</code> block, the first label is the <strong>resource type</strong>. The provider decides which types exist. The second label is <strong>your name</strong> for this resource. Together they make its <strong>address</strong>: <code>local_file.readme</code>.</p>
+<h2>Arguments</h2>
+<p>An <strong>argument</strong> is <code>name = value</code>, inside a block.</p>
+<pre><code class="language-hcl">owner  = &quot;data-team&quot;           # text: double quotes
+length = 2                     # number: no quotes
+public = false                 # true or false: no quotes
+layers = [&quot;bronze&quot;, &quot;silver&quot;]  # list: square brackets
+tags   = { team = &quot;data&quot; }     # map: curly brackets
+</code></pre>
+<p><code>#</code> starts a comment. Terraform does not read the rest of that line.</p>
+<h2>References</h2>
+<p>A <strong>local value</strong> is a name for a value. You define it in a <code>locals</code> block and use it as <code>local.&lt;name&gt;</code>.</p>
+<pre><code class="language-hcl">locals {
+  owner = &quot;data-team&quot;
+}
+</code></pre>
+<p>A <strong>reference</strong> points at a value somewhere else. It has no quotes: <code>local.owner</code>. To put it inside a text, use <code>${ }</code>: <code>"Owner: ${local.owner}"</code>.</p>
+<p>With quotes only, <code>"local.owner"</code> is just the eleven characters <code>local.owner</code>.</p>
+<h2>Longer text</h2>
+<p>For text with several lines, use a <strong>heredoc</strong>. It starts with <code>&lt;&lt;-EOT</code> and ends with <code>EOT</code> on its own line. <code>&lt;&lt;-</code> also removes the indent that all lines share.</p>
+<pre><code class="language-hcl">content = &lt;&lt;-EOT
+  # Homestay data lake
+  Owner: ${local.owner}
+EOT
+</code></pre>
+<h2>Files and order</h2>
+<p>Terraform reads all <code>.tf</code> files of one folder as one. The file names do not matter. The order of the blocks does not matter.</p>
+<h2>Check your file</h2>
+<p><code>terraform validate</code> looks for mistakes. Run <code>terraform init</code> in the folder first, because <code>validate</code> needs the providers. This file has one mistake:</p>
+<pre><code class="language-hcl">locals {
+  owner = &quot;data-team&quot;
+}
+
+resource &quot;random_pets&quot; &quot;lake&quot; {
+  prefix    = local.owner
+  length    = 2
+  separator = &quot;-&quot;
+  keepers = {
+    env = &quot;dev&quot;
+  }
+}
+</code></pre>
+<pre><code class="language-bash">terraform validate
+</code></pre>
+<pre><code class="language-text">
+Error: Invalid resource type
+
+  on main.tf line 5, in resource &quot;random_pets&quot; &quot;lake&quot;:
+   5: resource &quot;random_pets&quot; &quot;lake&quot; {
+
+The provider hashicorp/random does not support resource type &quot;random_pets&quot;.
+Did you mean &quot;random_pet&quot;?
+</code></pre>
+<p>Read the file name and the line number first. Then read the last two lines. Change <code>random_pets</code> to <code>random_pet</code> and run it again:</p>
+<pre><code class="language-text">Success! The configuration is valid.
+</code></pre>
+<p><code>terraform fmt</code> does a different job. It fixes the layout, such as the spaces that line up the <code>=</code> signs. It prints the names of the files it changed. It does not find wrong names.</p>
+<p>Terraform may stop at the first kind of mistake. Fix what it names and run the command again. The same message can also appear more than once.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Quotes around a reference. Terraform then takes it as plain text.</li>
+<li>No quotes around text. Terraform then takes <code>data-team</code> as a reference and reports an error.</li>
+<li><code>local</code> and <code>locals</code> mixed up. The block is <code>locals</code>. The reference is <code>local.&lt;name&gt;</code>.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

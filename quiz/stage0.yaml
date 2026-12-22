@@ -1,0 +1,113 @@
+topic: stage0_setup
+questions:
+  - id: stage0_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Terraform is declarative. What does that mean for you?"
+    options:
+      a: "You write the end result, and Terraform works out the steps"
+      b: "You write each step, and Terraform runs them from top to bottom"
+      c: "You must declare who approved a change before Terraform runs it"
+      d: "You click in a web console, and Terraform writes down each of your clicks"
+    answer: a
+    explanation: |
+      A configuration says what must exist. Terraform compares that with what it has built and decides what to create, change or destroy.
+    related_item: what_is_iac
+
+  - id: stage0_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which one is the list of changes that Terraform would make, before it makes them?"
+    options:
+      a: "The provider, a downloaded plugin"
+      b: "The plan"
+      c: "The state, Terraform's memory file"
+      d: "The resource"
+    answer: b
+    explanation: |
+      A plan lists what would be created, changed or destroyed. A provider is a plugin, a resource is one managed thing, and the state records what was built.
+    related_item: what_is_iac
+
+  - id: stage0_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A bucket was clicked together in a web console in 2019. Why is it hard to make the same one again?"
+    options:
+      a: "A web console can create each bucket name only one time, even after you delete it"
+      b: "Buckets made in a console cannot be read by any tool, only by the console"
+      c: "Nothing records which settings were chosen"
+      d: "Cloud providers delete the settings of a bucket after one year"
+    answer: c
+    explanation: |
+      Clicking leaves no file that says what was chosen. With infrastructure as code, the file is that record and you can apply it again.
+    related_item: what_is_iac
+
+  - id: stage0_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "In `resource \"random_pet\" \"lake\" {`, which part is your own name for the resource?"
+    options:
+      a: "`resource`, the block type"
+      b: "`random_pet`, the first label"
+      c: "`random`, the provider"
+      d: "`lake`"
+    answer: d
+    explanation: |
+      `resource` is the block type, `random_pet` is the resource type, and `lake` is the name you chose. The address is `random_pet.lake`.
+    related_item: hcl_syntax
+
+  - id: stage0_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A file has `owner = \"local.owner\"`. What is the value of `owner` there?"
+    options:
+      a: "The value that the local value `owner` holds"
+      b: "The plain text `local.owner`"
+      c: "An error, because a reference must not have quotes"
+      d: "An empty text"
+    answer: b
+    explanation: |
+      Inside quotes without `${ }`, it is just text. Write `local.owner` or `"${local.owner}"` to get the value.
+    related_item: fix_the_hcl
+
+  - id: stage0_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A resource type is misspelled and the `=` signs are not lined up. What do `terraform fmt` and `terraform validate` do?"
+    options:
+      a: "`fmt` fixes both problems, and `validate` only counts the files it read"
+      b: "`validate` fixes the spaces, and `fmt` reports the wrong type"
+      c: "`fmt` fixes the spaces, `validate` reports the type"
+      d: "Both report the two problems, and neither changes the file"
+    answer: c
+    explanation: |
+      `fmt` only rewrites the layout. `validate` checks names and values and tells you the file and line, but it changes nothing.
+    related_item: fix_the_hcl
+
+  - id: stage0_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does `terraform init` do in a new folder like the ones in this stage?"
+    options:
+      a: "It creates the resources that are written in the `.tf` files"
+      b: "It writes a first `main.tf` with an example resource in it for you to edit"
+      c: "It deletes the state so that you start again from nothing"
+      d: "It gets the providers and writes the lock file"
+    answer: d
+    explanation: |
+      `init` downloads the providers (or takes them from the cache) and records their versions in `.terraform.lock.hcl`. It creates no resources.
+    related_item: download_providers
+
+  - id: stage0_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does the course set a shared provider cache in `env.sh`?"
+    options:
+      a: "So that each provider is stored once, not once per exercise folder"
+      b: "So that `terraform init` never needs the internet again after the first download"
+      c: "So that each exercise can use a different version of the same provider"
+      d: "So that your state is copied to one safe place for all exercises"
+    answer: a
+    explanation: |
+      Providers are large, and there are many exercise folders. Each folder links to the one copy in `.providers/`. `init` still asks the registry for versions, so it needs the internet.
+    related_item: install_tools

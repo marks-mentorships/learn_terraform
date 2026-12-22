@@ -12,8 +12,68 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </head>
 <body>
 <h1>What is infrastructure as code?</h1>
-<p><strong>Infrastructure as code</strong> means that a text file says what must exist, and a program builds it.</p>
+<h2>Setting up by hand</h2>
+<p>Linh founded the homestay booking company in Hanoi. One day she asks how the data lake was made. A <strong>data lake</strong> here is a bucket, which is online storage for files.</p>
+<p>Nobody remembers. Somebody clicked it together in a web console in 2019. Which settings did they choose? Can you make a second one for testing? Nobody can say for sure.</p>
+<h2>Infrastructure as code</h2>
+<p><strong>Infrastructure as code</strong> means that a text file says what must exist, and a program builds it. Terraform is that program.</p>
 <p><img alt="Left, by hand: a person clicks Create in a web console, and a bucket with a question mark appears; nobody remembers how it was made in 2019. Right, as code: one main.tf file makes the buckets homestay-dev and homestay-prod with plan and apply." src="../../images/stage0/what_is_iac/01_by_hand_or_as_code.png" /></p>
+<p>A file gives a data team three things:</p>
+<ul>
+<li>It can be <strong>reviewed</strong>. A colleague reads the change before it happens.</li>
+<li>It can be <strong>repeated</strong>. The same file builds a test copy and the real one.</li>
+<li>It can be <strong>put back</strong>. If somebody deletes the bucket, Terraform builds it again. The data inside does not come back.</li>
+</ul>
+<h2>Declarative</h2>
+<p>Terraform is <strong>declarative</strong>: you write the end result, and Terraform works out the steps. You do not write &ldquo;create a folder, then write a file&rdquo;. You write &ldquo;this file exists, with this text&rdquo;.</p>
+<h2>Four words</h2>
+<ul>
+<li>A <strong>provider</strong> is a plugin that teaches Terraform one kind of system, such as local files, Docker or AWS.</li>
+<li>A <strong>resource</strong> is one thing that Terraform creates and manages, such as a file or a bucket.</li>
+<li>A <strong>plan</strong> is the list of changes Terraform would make. Making a plan changes no resource.</li>
+<li>The <strong>state</strong> is the file in which Terraform remembers what it has built.</li>
+</ul>
+<h2>A first look</h2>
+<p>Here is one resource in a file called <code>main.tf</code>. You do not need to type it.</p>
+<pre><code class="language-hcl">resource &quot;local_file&quot; &quot;welcome&quot; {
+  filename             = &quot;notes/welcome.txt&quot;
+  content              = &quot;Bookings data starts here.\n&quot;
+  file_permission      = &quot;0644&quot;
+  directory_permission = &quot;0755&quot;
+}
+</code></pre>
+<p>Line by line:</p>
+<ul>
+<li><code>resource "local_file" "welcome"</code>: a resource of type <code>local_file</code>. <code>welcome</code> is your own name for it.</li>
+<li><code>filename</code>: where the file goes.</li>
+<li><code>content</code>: the text inside. <code>\n</code> ends the line.</li>
+<li><code>file_permission</code>: who may read and write the file. <code>0644</code> means that you write it and others only read it.</li>
+<li><code>directory_permission</code>: the same for the folder <code>notes</code>, if Terraform has to create it.</li>
+<li><code>}</code> closes the block.</li>
+</ul>
+<p>The command <code>terraform plan</code> shows what Terraform would do. This is part of its real output:</p>
+<pre><code class="language-text">  # local_file.welcome will be created
+  + resource &quot;local_file&quot; &quot;welcome&quot; {
+...
+      + directory_permission = &quot;0755&quot;
+      + file_permission      = &quot;0644&quot;
+      + filename             = &quot;notes/welcome.txt&quot;
+      + id                   = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p>The <code>+</code> means &ldquo;create&rdquo;. Nothing exists yet. The command <code>terraform apply</code> would create the file.</p>
+<h2>What you will build</h2>
+<p>You start with files on your own disk. Then you run a Postgres database with Docker. Then you build a data lake on LocalStack, a pretend AWS that runs on your computer. You need no cloud account and you get no bill.</p>
+<h2>Terraform and OpenTofu</h2>
+<p>Since version 1.6, Terraform has the Business Source License. It is not an open source license. <strong>OpenTofu</strong> is an open source copy of Terraform that went its own way. Its language is nearly the same. This course is tested with Terraform only.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Thinking that the file is a script. It does not run from top to bottom.</li>
+<li>Changing a resource by hand after Terraform built it. The file no longer tells the truth.</li>
+<li>Thinking that <code>terraform plan</code> creates something. Only <code>terraform apply</code> does.</li>
+</ul>
 <p>Press <code>n</code> to move on.</p>
 </body>
 </html>
