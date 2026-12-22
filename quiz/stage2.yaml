@@ -1,0 +1,113 @@
+topic: stage2
+questions:
+  - id: stage2_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does the state tie together?"
+    options:
+      a: "An address in the code and a real thing's id"
+      b: "A provider version and the checksum of its download"
+      c: "A Git commit and the person who ran the apply"
+      d: "A variable name and the value you typed for it last"
+    answer: a
+    explanation: |
+      The state records which real thing belongs to which address. Without it Terraform would not know what it made. Provider versions and checksums are in the lock file.
+    related_item: what_is_state
+
+  - id: stage2_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You want to see the attributes of one resource, `random_pet.team`, without changing anything. Which command?"
+    options:
+      a: "`terraform state list random_pet`"
+      b: "`terraform state show random_pet.team`"
+      c: "`terraform state rm random_pet.team`"
+      d: "`terraform apply -target=random_pet.team`"
+    answer: b
+    explanation: |
+      `state show ADDRESS` prints the attributes of one resource. `state list` prints only addresses. `state rm` makes Terraform forget the resource, and `apply` can change things.
+    related_item: inspect_state
+
+  - id: stage2_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An output has `sensitive = true`. What can a person who has `terraform.tfstate` see?"
+    options:
+      a: "Only the text (sensitive value)"
+      b: "An encrypted string that needs a key"
+      c: "The secret as plain text"
+      d: "Nothing, the value is never saved"
+    answer: c
+    explanation: |
+      `sensitive = true` hides the value on the screen. The state file holds it as plain text. Protect the state like the secret itself.
+    related_item: find_the_secret
+
+  - id: stage2_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which of these belongs in Git?"
+    options:
+      a: "`terraform.tfstate`"
+      b: "`.terraform/`"
+      c: "`terraform.tfstate.backup`"
+      d: "`.terraform.lock.hcl`"
+    answer: d
+    explanation: |
+      The lock file gives everyone the same provider versions. State files can hold secrets. `.terraform/` is made again by `terraform init`.
+    related_item: what_is_state
+
+  - id: stage2_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You rename `random_pet.bucket` to `random_pet.lake_name` in the code, with no other change. What does the plan say?"
+    options:
+      a: "`No changes. Your infrastructure matches the configuration.`"
+      b: "`Plan: 1 to add, 0 to change, 1 to destroy.`"
+      c: "`Plan: 0 to add, 1 to change, 0 to destroy.`"
+      d: "`Plan: 1 to add, 0 to change, 0 to destroy.`"
+    answer: b
+    explanation: |
+      To Terraform a new address is a new resource. It destroys the old one and creates another. A `moved` block prevents this.
+    related_item: rename_with_moved
+
+  - id: stage2_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Another team takes over a bucket. Your Terraform must stop managing it, and the bucket must stay. What do you write?"
+    options:
+      a: "A `moved` block to the other team's address"
+      b: "Nothing, you only delete the resource block"
+      c: "A `removed` block with `destroy = false`"
+      d: "A `removed` block with `destroy = true`"
+    answer: c
+    explanation: |
+      `removed` with `destroy = false` forgets the resource and leaves the real thing. Deleting only the block destroys it. `moved` is for a new address in the same state.
+    related_item: forget_with_removed
+
+  - id: stage2_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A plan says `local_file.notes will no longer be managed by Terraform, but will not be destroyed`. What is true after you apply it?"
+    options:
+      a: "The file stays and the state forgets it"
+      b: "The file is deleted and the state forgets it"
+      c: "The file stays and the state still lists it"
+      d: "The file is renamed and the state follows it"
+    answer: a
+    explanation: |
+      This is what a `removed` block with `destroy = false` does. The address leaves the state. The file is not touched.
+    related_item: forget_with_removed
+
+  - id: stage2_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is `terraform.tfstate.backup`?"
+    options:
+      a: "An encrypted copy that is safe to commit"
+      b: "A full history of every apply so far"
+      c: "A copy of your `.tf` files from the last run"
+      d: "The state as it was before the last change"
+    answer: d
+    explanation: |
+      It is one step back, not a history. It can hold secrets too, so `*.tfstate*` goes into `.gitignore`.
+    related_item: what_is_state

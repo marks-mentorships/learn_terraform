@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What the state is for</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What the state is for</h1>
+<h2>One line between your code and a real thing</h2>
+<p>Your code has an <strong>address</strong> for each resource, such as <code>local_file.todo</code>. The real thing has an <strong>id</strong>. Terraform writes both down in the <strong>state</strong>, a file in the folder called <code>terraform.tfstate</code>.</p>
+<p><img alt="Three columns. Code: resource local_file.todo in main.tf. State: the address local_file.todo tied to the id c6f32a79... in terraform.tfstate. Real world: the file out/todo.txt on disk." src="../../images/stage2/what_is_state/01_state_ties.png" /></p>
+<h2>Why Terraform needs it</h2>
+<p>The code says what must exist. It does not say what Terraform already made. Without the state:</p>
+<ul>
+<li>Terraform would not know that a file on disk is its own.</li>
+<li>You delete a block from your code. Terraform could not find what to delete.</li>
+</ul>
+<p>Here is a folder that was applied before. Its state file was moved away, and then:</p>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>...
+  # local_file.note[&quot;a&quot;] will be created
+  # local_file.note[&quot;b&quot;] will be created
+  # random_password.api will be created
+  # random_pet.team will be created
+...
+Plan: 4 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p>All four exist already. Terraform does not remember them, so it wants to make them again.</p>
+<h2>The small project for this page</h2>
+<pre><code class="language-hcl">resource &quot;random_pet&quot; &quot;team&quot; {
+  prefix = &quot;tuan&quot;
+  length = 2
+}
+
+resource &quot;random_password&quot; &quot;api&quot; {
+  length  = 12
+  special = false
+}
+
+resource &quot;local_file&quot; &quot;note&quot; {
+  for_each = toset([&quot;a&quot;, &quot;b&quot;])
+
+  filename = &quot;out/${each.key}.txt&quot;
+  content  = &quot;Note ${each.key} from ${random_pet.team.id}\n&quot;
+}
+
+output &quot;api_password&quot; {
+  value     = random_password.api.result
+  sensitive = true
+}
+</code></pre>
+<p>Two things here are new. <code>for_each</code> makes one copy of <code>local_file.note</code> for <code>"a"</code> and one for <code>"b"</code>. Stage 3 teaches it. An <strong>output</strong> is a value that Terraform shows after an apply.</p>
+<h2>Look inside, safely</h2>
+<p>List every address in the state:</p>
+<pre><code class="language-bash">terraform state list
+</code></pre>
+<pre><code>local_file.note[&quot;a&quot;]
+local_file.note[&quot;b&quot;]
+random_password.api
+random_pet.team
+</code></pre>
+<p>Each copy made by <code>for_each</code> has its own line and its own key in <code>[ ]</code>.</p>
+<p>Show one resource:</p>
+<pre><code class="language-bash">terraform state show random_pet.team
+</code></pre>
+<pre><code># random_pet.team:
+resource &quot;random_pet&quot; &quot;team&quot; {
+    id        = &quot;tuan-mint-fox&quot;
+    length    = 2
+    prefix    = &quot;tuan&quot;
+    separator = &quot;-&quot;
+}
+</code></pre>
+<p>The lines are the <strong>attributes</strong>: the values Terraform knows about this resource. An address with <code>[ ]</code> needs single quotes, so that the shell leaves it alone:</p>
+<pre><code class="language-bash">terraform state show 'local_file.note[&quot;a&quot;]'
+</code></pre>
+<p><code>terraform show</code>, with nothing after it, prints every resource and output in the state. None of these three commands changes anything.</p>
+<h2>The file itself</h2>
+<p><code>terraform.tfstate</code> is JSON, a plain text format. This is its start:</p>
+<pre><code>{
+  &quot;version&quot;: 4,
+  &quot;terraform_version&quot;: &quot;1.16.1&quot;,
+  &quot;serial&quot;: 5,
+  &quot;lineage&quot;: &quot;39e834d0-9b6f-32da-f254-13bab4907b91&quot;,
+  &quot;outputs&quot;: {
+...
+</code></pre>
+<p><strong>Read it, never edit it.</strong> One wrong character and Terraform cannot use it.</p>
+<p><code>serial</code> goes up when the state changes. When an apply changes the state, the old version is saved as <code>terraform.tfstate.backup</code>. After one more apply that changed the two notes:</p>
+<pre><code class="language-bash">grep serial terraform.tfstate terraform.tfstate.backup
+</code></pre>
+<pre><code>terraform.tfstate:  &quot;serial&quot;: 10,
+terraform.tfstate.backup:  &quot;serial&quot;: 5,
+</code></pre>
+<p>The backup holds the state from before the last change. It is one step back, not a history.</p>
+<h2>Secrets</h2>
+<p>An output that holds a secret must say <code>sensitive = true</code>. Without that line, <code>terraform plan</code> stops with <code>Output refers to sensitive values</code>.</p>
+<p>With it, the screen hides the value:</p>
+<pre><code class="language-bash">terraform state show random_password.api
+</code></pre>
+<pre><code># random_password.api:
+resource &quot;random_password&quot; &quot;api&quot; {
+...
+    result      = (sensitive value)
+...
+}
+</code></pre>
+<p>The file does not:</p>
+<pre><code class="language-bash">grep '&quot;result&quot;' terraform.tfstate
+</code></pre>
+<pre><code>            &quot;result&quot;: &quot;KWx5Z0qOyb8X&quot;,
+                &quot;value&quot;: &quot;result&quot;
+</code></pre>
+<p>The first line is the password, as plain text. (The second line is Terraform&rsquo;s note that <code>result</code> is sensitive.) <code>terraform output -raw api_password</code> prints it too.</p>
+<p><code>sensitive = true</code> hides a value on the screen. It does not encrypt it. Whoever can read the state can read your secrets.</p>
+<h2>State and Git</h2>
+<p>So never commit the state. Put these two lines in <code>.gitignore</code>:</p>
+<pre><code>*.tfstate*
+.terraform/
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>In Git?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terraform.tfstate</code>, <code>terraform.tfstate.backup</code></td>
+<td>No</td>
+<td>can hold secrets</td>
+</tr>
+<tr>
+<td><code>.terraform/</code></td>
+<td>No</td>
+<td>downloaded providers, <code>terraform init</code> makes it again</td>
+</tr>
+<tr>
+<td><code>.terraform.lock.hcl</code></td>
+<td>Yes</td>
+<td>everyone gets the same provider versions</td>
+</tr>
+<tr>
+<td><code>*.tf</code></td>
+<td>Yes</td>
+<td>your code</td>
+</tr>
+</tbody>
+</table>
+<p>A team still has to share the state. Stage 8 shows how.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Leaving out the quotes.</strong> In zsh, <code>terraform state show local_file.note["a"]</code> answers <code>no matches found: local_file.note[a]</code>. Put single quotes around the address.</li>
+<li><strong>Editing <code>terraform.tfstate</code> by hand.</strong> Change the code and apply instead.</li>
+<li><strong>Thinking <code>sensitive = true</code> protects the file.</strong> It only hides the screen output.</li>
+<li><strong>Ignoring <code>.terraform.lock.hcl</code> in Git.</strong> Commit it.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

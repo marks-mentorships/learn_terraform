@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Change the code, keep the resource</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Change the code, keep the resource</h1>
+<h2>A new name looks like a new thing</h2>
+<p>Terraform knows a resource by its address. Change the label in your code and the address changes. Terraform sees one resource that is gone and one that is new.</p>
+<p>This resource is applied, with the label <code>port</code>:</p>
+<pre><code class="language-hcl">resource &quot;random_integer&quot; &quot;port&quot; {
+  min = 8000
+  max = 8099
+}
+</code></pre>
+<p>Change <code>"port"</code> to <code>"warehouse_port"</code>, then run:</p>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>...
+  # random_integer.port will be destroyed
+  # (because random_integer.port is not in configuration)
+  - resource &quot;random_integer&quot; &quot;port&quot; {
+      - id     = &quot;8028&quot; -&gt; null
+...
+    }
+
+  # random_integer.warehouse_port will be created
+  + resource &quot;random_integer&quot; &quot;warehouse_port&quot; {
+      + id     = (known after apply)
+...
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p>For a random number this only means a new number. For a warehouse it means the old one is deleted with its data, and you get an empty one.</p>
+<p><img alt="Top, rename without moved: the box random_integer.port with value 8028 is crossed out, and a new box random_integer.warehouse_port with an unknown value appears. Bottom, with a moved block: one box keeps value 8028 and only its label changes from port to warehouse_port." src="../../images/stage2/refactoring/01_moved_or_not.png" /></p>
+<h2><code>moved</code>: same thing, new address</h2>
+<p>Add this block next to the renamed resource:</p>
+<pre><code class="language-hcl">moved {
+  from = random_integer.port
+  to   = random_integer.warehouse_port
+}
+</code></pre>
+<p><code>from</code> is the old address and <code>to</code> is the new one. Both are written without quotes. Plan again:</p>
+<pre><code>...
+  # random_integer.port has moved to random_integer.warehouse_port
+    resource &quot;random_integer&quot; &quot;warehouse_port&quot; {
+        id     = &quot;8028&quot;
+        # (3 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p><code>has moved to</code>, and nothing to add or destroy. Run <code>terraform apply</code> to save the new address in the state. Then:</p>
+<pre><code class="language-bash">terraform state list
+</code></pre>
+<pre><code>random_integer.warehouse_port
+</code></pre>
+<h2><code>removed</code>: stop managing it, keep it</h2>
+<p>Sometimes another team takes a thing over. Terraform must forget it and leave it where it is.</p>
+<p>Deleting the block is not enough. The plan would say <code>will be destroyed</code>. Delete the resource block and put a <code>removed</code> block in its place:</p>
+<pre><code class="language-hcl">removed {
+  from = local_file.notes
+  lifecycle {
+    destroy = false
+  }
+}
+</code></pre>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>...
+ # local_file.notes will no longer be managed by Terraform, but will not be destroyed
+ # (destroy = false is set in the configuration)
+ . resource &quot;local_file&quot; &quot;notes&quot; {
+        id                   = &quot;1ca491ae9c8a8d21ccdac51e81afb1fdaf7b5507&quot;
+        # (10 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 0 to change, 0 to destroy.
+
+Warning: Some objects will no longer be managed by Terraform
+...
+</code></pre>
+<p>The warning is expected. It tells you what you asked for. After <code>terraform apply</code>, the address is gone from <code>terraform state list</code> and <code>out/notes.txt</code> is still on disk.</p>
+<p><code>removed</code> needs Terraform 1.7 or newer.</p>
+<h2>The older commands</h2>
+<table>
+<thead>
+<tr>
+<th>Block in code</th>
+<th>Older command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>moved</code></td>
+<td><code>terraform state mv OLD NEW</code></td>
+</tr>
+<tr>
+<td><code>removed</code> with <code>destroy = false</code></td>
+<td><code>terraform state rm ADDRESS</code></td>
+</tr>
+</tbody>
+</table>
+<p>The commands change the state at once. There is no plan to apply and nothing in your code for a colleague to review. Each has a <code>-dry-run</code> option, but the blocks are the better habit.</p>
+<h2>When to delete the blocks</h2>
+<p>A <code>moved</code> or <code>removed</code> block does its work during an apply. Delete it only when everyone who uses this code has applied it. A colleague with an old state still needs it.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Applying the rename before you add <code>moved</code>.</strong> The old thing is already destroyed. A block cannot bring it back.</li>
+<li><strong>Writing quotes in <code>from</code> or <code>to</code>.</strong> An address is not a string.</li>
+<li><strong>Keeping the resource block next to its <code>removed</code> block.</strong> Terraform refuses: the resource is still in the configuration.</li>
+<li><strong>Skipping the plan.</strong> Read the last line. A rename or a handover should destroy nothing.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
