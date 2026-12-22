@@ -38,7 +38,6 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><strong>HCP Terraform</strong>: HashiCorp&rsquo;s hosted service for state, plans and applies.</li>
 <li><strong>Ephemeral values</strong> and <strong>write-only arguments</strong>: they keep secrets out of the state and the plan file.</li>
 </ul>
-<p><img alt="A map. The basics (terminal, git, SQL, Python, Docker) lead to the tool courses (Snowflake, Terraform, ingestion, CI/CD). Terraform is marked &quot;you are here&quot;. The tool courses lead to the capstone." src="../../images/stage9/whats_next/01_the_map.png" /></p>
 <h2>Terraform for data tools</h2>
 <p>Terraform is not only for AWS. Snowflake has a provider (<code>snowflakedb/snowflake</code>), and so has Databricks (<code>databricks/databricks</code>). BigQuery is part of the Google provider (<code>hashicorp/google</code>). The words stay the same: plan, apply, state.</p>
 <h2>Clean up</h2>
@@ -48,6 +47,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>It asks before it does anything. If you say yes, it <strong>deletes your progress and your work in <code>playground/</code></strong>, removes the course&rsquo;s containers and volumes, and stops LocalStack. Copy anything you want to keep first.</p>
 <p>The downloaded providers stay in <code>.providers/</code>, about 850 MB. You may delete that folder. An exercise folder that used it then needs <code>terraform init</code> again.</p>
 <h2>Where to go next</h2>
+<p><img alt="A map. The basics (terminal, git, SQL, Python, Docker) lead to the tool courses (Snowflake, Terraform, ingestion, CI/CD). Terraform is marked &quot;you are here&quot;. The tool courses lead to the capstone." src="../../images/stage9/whats_next/01_the_map.png" /></p>
 <ul>
 <li>The <strong>CI/CD course</strong> teaches how a server runs checks on every pull request. It does not use Terraform, but the idea is the same.</li>
 <li>The <strong>capstone</strong> builds one small analytics stack from end to end.</li>

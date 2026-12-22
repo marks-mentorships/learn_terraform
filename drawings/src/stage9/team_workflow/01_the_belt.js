@@ -5,11 +5,11 @@ text('how a change reaches production',1000,90,56);
 const xs=[210,610,1010,1410,1795], names=['pull request','checks','plan','review','apply'];
 names.forEach((n,i)=>text((i+1)+'. '+n,xs[i],200,48));
 // 1 pull request
-rect(80,260,260,240);lines(['main.tf','- "An"','+ "Hoa"'],120,325,40,62);
+rect(80,260,260,240);lines(['main.tf','- "Bao"','+ "An"'],120,325,40,62);
 // 2 checks
 rect(450,260,320,240);lines(['fmt -check','validate','test'],490,325,40,62);
 // 3 plan as a comment
-rect(850,260,320,240);lines(['-/+ owners','Plan: 1 to add,','1 to destroy.'],880,325,36,62);
+rect(850,260,320,240);lines(['-/+ owners','Plan: 1 to add,','0 to change,','1 to destroy.'],880,315,36,50);
 line(930,500,900,545);line(900,545,985,500);
 // 4 person with a stamp
 person(1360,568,{s:0.44,pose:'point',to:[1470,470],look:1});

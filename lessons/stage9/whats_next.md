@@ -28,8 +28,6 @@ LocalStack costs nothing, forgives mistakes and does not enforce IAM. A real acc
 - **HCP Terraform**: HashiCorp's hosted service for state, plans and applies.
 - **Ephemeral values** and **write-only arguments**: they keep secrets out of the state and the plan file.
 
-![A map. The basics (terminal, git, SQL, Python, Docker) lead to the tool courses (Snowflake, Terraform, ingestion, CI/CD). Terraform is marked "you are here". The tool courses lead to the capstone.](../../images/stage9/whats_next/01_the_map.png)
-
 ## Terraform for data tools
 
 Terraform is not only for AWS. Snowflake has a provider (`snowflakedb/snowflake`), and so has Databricks (`databricks/databricks`). BigQuery is part of the Google provider (`hashicorp/google`). The words stay the same: plan, apply, state.
@@ -47,6 +45,8 @@ It asks before it does anything. If you say yes, it **deletes your progress and 
 The downloaded providers stay in `.providers/`, about 850 MB. You may delete that folder. An exercise folder that used it then needs `terraform init` again.
 
 ## Where to go next
+
+![A map. The basics (terminal, git, SQL, Python, Docker) lead to the tool courses (Snowflake, Terraform, ingestion, CI/CD). Terraform is marked "you are here". The tool courses lead to the capstone.](../../images/stage9/whats_next/01_the_map.png)
 
 - The **CI/CD course** teaches how a server runs checks on every pull request. It does not use Terraform, but the idea is the same.
 - The **capstone** builds one small analytics stack from end to end.
