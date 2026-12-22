@@ -1,0 +1,121 @@
+topic: stage1
+questions:
+  - id: stage1_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You run `terraform plan` and read the output. What has changed on your computer's resources?"
+    options:
+      a: "Nothing, a plan only lists changes"
+      b: "The new resources exist but are empty"
+      c: "Only the resources marked `+` were made"
+      d: "All changes were made and can be undone"
+    answer: a
+    explanation: |
+      `plan` compares the code with what exists and lists the differences. Only `apply` (or `destroy`), after you type `yes`, carries them out.
+    related_item: plan_and_apply
+
+  - id: stage1_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A line of a plan starts with `~ resource`. What happens to that resource?"
+    options:
+      a: "It is destroyed and made again from nothing"
+      b: "It is updated in place"
+      c: "It is removed and not made again"
+      d: "It is created for the first time"
+    answer: b
+    explanation: |
+      `~` is update in place: the thing stays and something on it changes. `-/+` is a replacement, `-` is destroy and `+` is create.
+    related_item: plan_and_apply
+
+  - id: stage1_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: |
+      A plan for one resource ends like this. What will happen?
+
+          -/+ resource "local_file" "hello" {
+          ...
+          Plan: 1 to add, 0 to change, 1 to destroy.
+    options:
+      a: "A second file is added and an older file is removed"
+      b: "The file is edited where it is"
+      c: "The file is destroyed and a new one is made"
+      d: "The file is destroyed for good"
+    answer: c
+    explanation: |
+      `-/+` is one replacement. It counts as one add and one destroy, but it is one resource.
+    related_item: change_a_file
+
+  - id: stage1_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: |
+      What does the comment at the end of this plan line point at?
+
+          ~ bucket = "homestay-raw" -> "homestay-bronze" # forces replacement
+    options:
+      a: "A file in the bucket that blocks the whole plan"
+      b: "A line of code that Terraform could not read"
+      c: "A second bucket that already has the new name"
+      d: "An argument that cannot be changed in place"
+    answer: d
+    explanation: |
+      `bucket` is the bucket's name, and it cannot be changed in place. Terraform destroys the bucket and makes a new one, so its files are lost.
+    related_item: read_a_plan
+
+  - id: stage1_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A plan shows `id = (known after apply)`. What does it mean?"
+    options:
+      a: "It does not exist until it is applied"
+      b: "The value is secret and Terraform hides it"
+      c: "You must type the value in before you apply"
+      d: "The plan failed to read the value from your code"
+    answer: a
+    explanation: |
+      Some values only exist once the thing has been made, such as an id, or a text built from another new resource.
+    related_item: reference_resources
+
+  - id: stage1_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In `main.tf`, the block for `local_file.manifest` comes first. It refers to `local_file.bookings`, which comes second. Which is created first?"
+    options:
+      a: "`manifest`, because it is higher in the file"
+      b: "`bookings`, because `manifest` refers to it"
+      c: "Both at once, because they share one file"
+      d: "Neither, until you move the blocks around"
+    answer: b
+    explanation: |
+      References set the order. The order of the blocks in the file does not matter.
+    related_item: reference_resources
+
+  - id: stage1_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`local_file.notes` refers to `local_file.sample`. You run `terraform destroy`. What is the order?"
+    options:
+      a: "`sample` first, because it was made first"
+      b: "Both at the very same moment"
+      c: "`notes` first, then `sample`"
+      d: "The order of the blocks in the file"
+    answer: c
+    explanation: |
+      Destroy follows the same arrows backwards. What depends on something else goes first.
+    related_item: destroy_it
+
+  - id: stage1_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You applied, then deleted one of the files with `rm`. The code is unchanged. What does `terraform plan` say?"
+    options:
+      a: "No changes, because the code is the same"
+      b: "An error, because a file is missing"
+      c: "1 to destroy, to tidy up the state"
+      d: "1 to add, to make the file again"
+    answer: d
+    explanation: |
+      `plan` looks at the real file, finds it missing, and wants to create it again, because the code still asks for it.
+    related_item: destroy_it

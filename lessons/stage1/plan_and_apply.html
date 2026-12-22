@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Write, plan, apply</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Write, plan, apply</h1>
+<p>You write what must exist. Terraform works out the steps. Three commands do the work, and you will use them in every stage of this course.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Changes anything?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terraform init</code></td>
+<td>gets the folder ready: links the providers</td>
+<td>no resources</td>
+</tr>
+<tr>
+<td><code>terraform plan</code></td>
+<td>compares your code with what exists, and lists the differences</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>terraform apply</code></td>
+<td>shows the plan again, asks, then carries it out</td>
+<td>yes, after you type <code>yes</code></td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Three boxes. Your code and the state, plus the real world, go into terraform plan, which lists changes with the symbols + ~ - and -/+. terraform apply carries the list out on the real world." src="../../images/stage1/plan_and_apply/01_plan_then_apply.png" /></p>
+<p>The <strong>state</strong> is Terraform&rsquo;s record of what it made. It lives in the file <code>terraform.tfstate</code>. Stage 2 is all about it.</p>
+<h2>terraform init</h2>
+<p>Run <code>init</code> once in each folder, before anything else. Here is a folder with <code>providers.tf</code>, <code>.terraform.lock.hcl</code> and this <code>main.tf</code>:</p>
+<pre><code class="language-hcl">resource &quot;local_file&quot; &quot;hello&quot; {
+  filename = &quot;lake/hello.txt&quot;
+  content  = &quot;Hello from Linh\n&quot;
+}
+</code></pre>
+<pre><code class="language-bash">terraform init
+</code></pre>
+<pre><code>Initializing the backend...
+
+Initializing provider plugins...
+- Reusing previous version of hashicorp/local from the dependency lock file
+- Reusing previous version of hashicorp/random from the dependency lock file
+- Using hashicorp/local v2.9.1 from the shared cache directory
+- Using hashicorp/random v3.9.1 from the shared cache directory
+
+Terraform has been successfully initialized!
+...
+</code></pre>
+<p><code>.terraform.lock.hcl</code> is the <strong>lock file</strong>. It records the exact provider versions. The folders of this course already have one, so <code>init</code> reuses it. In a new folder without one, <code>init</code> writes it.</p>
+<h2>terraform plan</h2>
+<p><code>plan</code> compares the code with what exists. It changes nothing, so you can run it as often as you like.</p>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # local_file.hello will be created
+  + resource &quot;local_file&quot; &quot;hello&quot; {
+      + content              = &lt;&lt;-EOT
+            Hello from Linh
+        EOT
+...
+      + filename             = &quot;lake/hello.txt&quot;
+      + id                   = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+...
+</code></pre>
+<ul>
+<li><code>local_file.hello</code> is the <strong>address</strong> of the resource: its type, a dot, then your name for it.</li>
+<li><code>+</code> means create.</li>
+<li><code>(known after apply)</code> is a value that does not exist yet. The <code>id</code> appears only when the file has been made.</li>
+<li><code>&lt;&lt;-EOT ... EOT</code> is how Terraform shows a text that ends with a line break.</li>
+</ul>
+<h2>terraform apply</h2>
+<p><code>apply</code> shows the same plan, then waits. Only the full word <code>yes</code> starts the work. Anything else cancels.</p>
+<pre><code class="language-bash">terraform apply
+</code></pre>
+<pre><code>...
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+  Enter a value: yes
+
+local_file.hello: Creating...
+local_file.hello: Creation complete after 1s [id=c702276bd7030d7154adb17df01c6105e7a701ac]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+</code></pre>
+<p>Run <code>plan</code> again. The code and the file now agree:</p>
+<pre><code>local_file.hello: Refreshing state... [id=c702276bd7030d7154adb17df01c6105e7a701ac]
+
+No changes. Your infrastructure matches the configuration.
+...
+</code></pre>
+<h2>The symbols</h2>
+<table>
+<thead>
+<tr>
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>+</code></td>
+<td>create</td>
+</tr>
+<tr>
+<td><code>~</code></td>
+<td>update in place: the thing stays, something on it changes</td>
+</tr>
+<tr>
+<td><code>-</code></td>
+<td>destroy</td>
+</tr>
+<tr>
+<td><code>-/+</code></td>
+<td>destroy, then create a new one (a <strong>replacement</strong>)</td>
+</tr>
+</tbody>
+</table>
+<p>Read the last line of a plan first: <code>Plan: 1 to add, 0 to change, 0 to destroy.</code> A replacement counts twice, as one add and one destroy.</p>
+<h2>A change that replaces</h2>
+<p>Change <code>Linh</code> to <code>Tuan</code> in <code>main.tf</code>, save, and plan:</p>
+<pre><code class="language-bash">terraform plan
+</code></pre>
+<pre><code>...
+  # local_file.hello must be replaced
+-/+ resource &quot;local_file&quot; &quot;hello&quot; {
+      ~ content              = &lt;&lt;-EOT # forces replacement
+          - Hello from Linh
+          + Hello from Tuan
+        EOT
+...
+      ~ id                   = &quot;c702276bd7030d7154adb17df01c6105e7a701ac&quot; -&gt; (known after apply)
+        # (3 unchanged attributes hidden)
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+...
+</code></pre>
+<p>Two places tell you what happens to the resource: the <code>#</code> line above it (<code>must be replaced</code>) and the symbol in front of the word <code>resource</code> (<code>-/+</code>). The <code>~</code> inside the block only marks the arguments that get a new value.</p>
+<p><code># forces replacement</code> marks the argument that cannot be changed in place. A <code>local_file</code> is always replaced. Other resources differ. An S3 bucket (Stage 6) can change its tags in place, but it cannot be renamed. A new name means a new, empty bucket, and everything in the old one is lost.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Running <code>plan</code> or <code>apply</code> before <code>init</code>.</strong> Terraform stops with an error. Run <code>terraform init</code> in that folder.</li>
+<li><strong>Typing <code>y</code> at the question.</strong> Only <code>yes</code> is accepted. With anything else, Terraform says <code>Apply cancelled.</code></li>
+<li><strong>Reading only the last line.</strong> <code>1 to add, 1 to destroy</code> can be one replacement or two separate resources. Read the <code>#</code> lines.</li>
+<li><strong>Being in the wrong folder.</strong> Terraform reads the <code>.tf</code> files of the folder you are in.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

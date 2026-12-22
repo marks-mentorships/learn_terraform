@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>How Terraform finds the order</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>How Terraform finds the order</h1>
+<h2>Addresses and attributes</h2>
+<p>The address of a resource is its type, a dot, and your name: <code>local_file.listings</code>. Add one more dot to read an <strong>attribute</strong>, a value that the resource has: <code>local_file.listings.filename</code>.</p>
+<h2>A reference does two things</h2>
+<p>A <strong>reference</strong> is an address and an attribute used as a value, without quotes. It:</p>
+<ol>
+<li>copies the value, and</li>
+<li>tells Terraform to make the other resource first.</li>
+</ol>
+<p>Hoa delivers a file of listings, and next to it a file with its checksum:</p>
+<pre><code class="language-hcl">resource &quot;local_file&quot; &quot;checksum&quot; {
+  filename = &quot;lake/listings.sha256&quot;
+  content  = &quot;${local_file.listings.content_sha256}  ${local_file.listings.filename}\n&quot;
+}
+
+resource &quot;local_file&quot; &quot;listings&quot; {
+  filename = &quot;lake/listings.csv&quot;
+  content  = &quot;id,city\n2,Hanoi\n&quot;
+}
+
+resource &quot;local_file&quot; &quot;note&quot; {
+  filename = &quot;lake/note.txt&quot;
+  content  = &quot;Delivered by Hoa\n&quot;
+}
+</code></pre>
+<p><code>checksum</code> refers to <code>listings</code>. <code>note</code> refers to nothing.</p>
+<p><img alt="listings.sha256 refers to listings.csv. On create, listings.csv is number 1 and the checksum file is number 2. On destroy the numbers swap." src="../../images/stage1/dependencies/01_order.png" /></p>
+<h2>The order of the blocks does not matter</h2>
+<p><code>checksum</code> is written first, but it cannot be made first. Here is the apply:</p>
+<pre><code class="language-bash">terraform apply
+</code></pre>
+<pre><code>...
+local_file.note: Creating...
+local_file.listings: Creating...
+local_file.note: Creation complete after 0s [id=cec8355718ce79c4bae4d4761935d30272e79012]
+local_file.listings: Creation complete after 0s [id=04ee234c2de7ee7b51032a2b5762f5c5a57eb523]
+local_file.checksum: Creating...
+local_file.checksum: Creation complete after 0s [id=5411ec2bfca1d06a814b54d3e22a987f419c20a1]
+
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+</code></pre>
+<ul>
+<li><code>listings</code> and <code>note</code> do not depend on each other, so they start side by side. Their order can differ from run to run.</li>
+<li><code>checksum</code> waits until <code>listings</code> is complete.</li>
+</ul>
+<p>The plan shows the checksum file&rsquo;s text as <code>content = (known after apply)</code>. The text holds a value of a file that does not exist yet.</p>
+<h2>terraform graph</h2>
+<p><code>terraform graph</code> prints the arrows as text:</p>
+<pre><code class="language-bash">terraform graph
+</code></pre>
+<pre><code>digraph G {
+  rankdir = &quot;RL&quot;;
+  node [shape = rect, fontname = &quot;sans-serif&quot;];
+  &quot;local_file.checksum&quot; [label=&quot;local_file.checksum&quot;];
+  &quot;local_file.listings&quot; [label=&quot;local_file.listings&quot;];
+  &quot;local_file.note&quot; [label=&quot;local_file.note&quot;];
+  &quot;local_file.checksum&quot; -&gt; &quot;local_file.listings&quot;;
+}
+</code></pre>
+<p>The last line says: <code>checksum</code> depends on <code>listings</code>. A tool called Graphviz can draw this text. You do not need it.</p>
+<h2>depends_on</h2>
+<p>Sometimes one thing must come first, but no value shows it. Then you say so:</p>
+<pre><code class="language-hcl">resource &quot;local_file&quot; &quot;done&quot; {
+  filename   = &quot;lake/_DONE&quot;
+  content    = &quot;&quot;
+  depends_on = [local_file.checksum]
+}
+</code></pre>
+<p><code>_DONE</code> tells readers that the delivery is complete. It copies no value, yet it must be made last. You need <code>depends_on</code> rarely. Use a reference whenever there is a value to use.</p>
+<h2>terraform destroy</h2>
+<p><code>terraform destroy</code> removes everything that the folder made. It uses the same arrows, backwards: what was made last goes first. Without <code>_DONE</code>, the example destroys like this:</p>
+<pre><code class="language-bash">terraform plan -destroy     # only shows what would go
+terraform destroy           # shows it, asks, then does it
+</code></pre>
+<pre><code>...
+Plan: 0 to add, 0 to change, 3 to destroy.
+
+Do you really want to destroy all resources?
+  Terraform will destroy all your managed infrastructure, as shown above.
+  There is no undo. Only 'yes' will be accepted to confirm.
+
+  Enter a value: yes
+
+local_file.note: Destroying... [id=cec8355718ce79c4bae4d4761935d30272e79012]
+local_file.checksum: Destroying... [id=5411ec2bfca1d06a814b54d3e22a987f419c20a1]
+local_file.note: Destruction complete after 0s
+local_file.checksum: Destruction complete after 0s
+local_file.listings: Destroying... [id=04ee234c2de7ee7b51032a2b5762f5c5a57eb523]
+local_file.listings: Destruction complete after 0s
+
+Destroy complete! Resources: 3 destroyed.
+</code></pre>
+<p><code>listings</code> goes only after <code>checksum</code> is gone.</p>
+<h2>Delete with Terraform, not by hand</h2>
+<p>Delete <code>lake/note.txt</code> with <code>rm</code>, and Terraform does not know yet. At the next <code>plan</code> it looks at the real file, finds nothing, and wants to make it again:</p>
+<pre><code>...
+  # local_file.note will be created
+...
+Plan: 1 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p>To remove a resource for good, remove it with Terraform: run <code>destroy</code>, or delete its block from the code and <code>apply</code>.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Quotes around a reference.</strong> <code>"local_file.listings.filename"</code> is just that text. No value is copied and no order is set. Inside a longer text, use <code>"${...}"</code>.</li>
+<li><strong>Expecting the file order to count.</strong> Only references and <code>depends_on</code> set the order.</li>
+<li><strong>Deleting files by hand to clean up.</strong> The code still asks for them, so the next apply brings them back.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
