@@ -1,0 +1,113 @@
+topic: stage8
+questions:
+  - id: stage8_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Linh and An share the code in git. Each has a local state file. Linh has applied. What happens when An runs `terraform plan`?"
+    options:
+      a: "It plans to create things that Linh has already made"
+      b: "It reads Linh's state through git and says `No changes`"
+      c: "It stops, because Linh's lock is still on the state of her last apply"
+      d: "It imports Linh's resources into An's state by itself"
+    answer: a
+    explanation: |
+      An's Terraform only knows An's state. That state is empty, so everything in the code looks new.
+    related_item: remote_state
+
+  - id: stage8_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does the lock from `use_lockfile = true` prevent?"
+    options:
+      a: "Changes to the real bucket in the web console"
+      b: "Two Terraform runs on one state at the same time"
+      c: "Somebody reading the secrets that are in the state file"
+      d: "Deleting the state bucket"
+    answer: b
+    explanation: |
+      While one `plan` or `apply` holds the `.tflock` object, another one stops with `Error acquiring the state lock`. It does not protect anything outside Terraform runs.
+    related_item: move_state_to_s3
+
+  - id: stage8_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You see `Error acquiring the state lock`. When is `terraform force-unlock` right?"
+    options:
+      a: "As soon as the error appears, so that your own plan can run now"
+      b: "When the lock is older than your last commit"
+      c: "When you are sure that the run which took the lock is dead"
+      d: "When `Who` names a colleague in another team"
+    answer: c
+    explanation: |
+      A killed run can leave its lock behind. If the run is still working, removing the lock lets two runs write the state.
+    related_item: remote_state
+
+  - id: stage8_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why do you make the state bucket before `terraform init`, outside this configuration?"
+    options:
+      a: "Terraform is not able to make S3 buckets on LocalStack"
+      b: "The `backend` block can use variables only for buckets that exist"
+      c: "A bucket made by Terraform cannot have versioning turned on later"
+      d: "The state must have a place before Terraform can record anything"
+    answer: d
+    explanation: |
+      `init` sets up the backend before any resource exists. A configuration cannot keep its state in a bucket that it has yet to make.
+    related_item: move_state_to_s3
+
+  - id: stage8_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A bucket was made by hand. Which two things do you write to import it?"
+    options:
+      a: "An `import` block and a `resource` block"
+      b: "A `data` block and an `output` block"
+      c: "A `moved` block with the bucket name in both `from` and `to`"
+      d: "A `backend` block and a `-backend-config` file"
+    answer: a
+    explanation: |
+      `import` says which real thing goes to which address. `resource` describes how it should be.
+    related_item: import_a_bucket
+
+  - id: stage8_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An import plan ends with `Plan: 1 to import, 0 to add, 1 to change, 0 to destroy.` What does that tell you?"
+    options:
+      a: "The import `id` is wrong and Terraform found a different bucket"
+      b: "The resource block does not yet match the real bucket"
+      c: "This is normal, the import itself counts as the change"
+      d: "The bucket is already in the state"
+    answer: b
+    explanation: |
+      Apply would change the real thing to match the code. Read the `~` lines, add what is missing to the resource, and plan again until it says `0 to change`.
+    related_item: import_a_bucket
+
+  - id: stage8_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You want to see only what was changed outside Terraform, without a proposal to undo it. Which command do you run?"
+    options:
+      a: "`terraform plan`"
+      b: "`terraform plan -detailed-exitcode`"
+      c: "`terraform plan -refresh-only`"
+      d: "`terraform state list`"
+    answer: c
+    explanation: |
+      A refresh-only plan compares the state with the real things. A normal plan also compares with your code and says how it would put things back.
+    related_item: undo_the_drift
+
+  - id: stage8_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Finance added a tag by hand, and it is correct. The plan shows `- \"cost_center\" = \"FIN-42\" -> null`. What keeps the tag?"
+    options:
+      a: "Run `terraform apply -refresh-only` and leave the code as it is"
+      b: "Run `terraform apply`, then add the tag by hand once more"
+      c: "Delete the bucket from the state so that plans stop mentioning it"
+      d: "Add the tag to the code, then plan until it says `No changes`"
+    answer: d
+    explanation: |
+      When reality is right, the code must say so. `apply -refresh-only` updates only the state, and the next apply would still remove the tag.
+    related_item: keep_the_change

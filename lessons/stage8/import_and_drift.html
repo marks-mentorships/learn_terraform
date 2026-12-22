@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>When reality and code disagree</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>When reality and code disagree</h1>
+<p>Terraform knows three things: your code, the state, and the real world. They do not always agree. Bao made a bucket by hand in 2019. Hoa changed a tag in the web console on a busy evening. This page shows what to do about both.</p>
+<h2>Three situations</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What the plan says</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>In the code, but not real</td>
+<td>it will be created</td>
+<td>apply</td>
+</tr>
+<tr>
+<td>Real, but not in the code</td>
+<td>nothing at all</td>
+<td>import it</td>
+</tr>
+<tr>
+<td>Both, but different</td>
+<td>it will be updated</td>
+<td>decide who is right</td>
+</tr>
+</tbody>
+</table>
+<p>The second row is the dangerous one. A plan never mentions a thing that Terraform does not know.</p>
+<h2>Import: adopt what exists</h2>
+<p>To <strong>import</strong> is to put an existing thing into the state, so that Terraform manages it from now on. It needs two blocks:</p>
+<pre><code>import {
+  to = aws_s3_bucket.reports
+  id = &quot;homestay-lesson8-reports&quot;
+}
+
+resource &quot;aws_s3_bucket&quot; &quot;reports&quot; {
+  bucket = &quot;homestay-lesson8-reports&quot;
+}
+</code></pre>
+<ul>
+<li><code>import</code> says which real thing. <code>to</code> is the address in your code. <code>id</code> is the name that the provider uses. For an S3 bucket, it is the bucket name.</li>
+<li><code>resource</code> says how the thing should be.</li>
+</ul>
+<p>This bucket already has two tags, <code>team = data</code> and <code>purpose = reports</code>. The resource block has none, so the plan wants to remove them:</p>
+<pre><code>...
+  # aws_s3_bucket.reports will be updated in-place
+  # (imported from &quot;homestay-lesson8-reports&quot;)
+  ~ resource &quot;aws_s3_bucket&quot; &quot;reports&quot; {
+...
+      ~ tags                        = {
+          - &quot;purpose&quot; = &quot;reports&quot; -&gt; null
+          - &quot;team&quot;    = &quot;data&quot; -&gt; null
+        }
+...
+Plan: 1 to import, 0 to add, 1 to change, 0 to destroy.
+</code></pre>
+<p><code>1 to change</code> means: the code does not describe the real bucket yet. Do not apply. Add the tags to the resource and plan again:</p>
+<pre><code>  tags = {
+    team    = &quot;data&quot;
+    purpose = &quot;reports&quot;
+  }
+</code></pre>
+<pre><code>...
+Plan: 1 to import, 0 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p>Now apply:</p>
+<pre><code>...
+aws_s3_bucket.reports: Importing... [id=homestay-lesson8-reports]
+aws_s3_bucket.reports: Import complete [id=homestay-lesson8-reports]
+
+Apply complete! Resources: 1 imported, 0 added, 0 changed, 0 destroyed.
+</code></pre>
+<p>The next plan says <code>No changes</code>. The import block has done its job, and you may delete it.</p>
+<h2>Can Terraform write the resource?</h2>
+<p>With only an import block, <code>terraform plan -generate-config-out=generated.tf</code> writes a resource for you. The feature is experimental, and the result needs editing. For this bucket, it wrote arguments that Terraform then refused:</p>
+<pre><code>Error: Value for unconfigurable attribute
+
+  with aws_s3_bucket.reports,
+  on generated.tf line 1:
+  (source code not available)
+
+Can't configure a value for &quot;arn&quot;: its value will be decided automatically
+based on the result of applying this configuration.
+...
+</code></pre>
+<p>For a bucket, write the few lines by hand.</p>
+<h2>Drift: someone changed the real thing</h2>
+<p><strong>Drift</strong> is a difference between the state and the real thing, made outside Terraform. Somebody changes the <code>purpose</code> tag of the reports bucket to <code>scratch</code> by hand. <code>terraform plan -refresh-only</code> shows only what changed outside:</p>
+<pre><code>Note: Objects have changed outside of Terraform
+
+...
+  # aws_s3_bucket.reports has changed
+  ~ resource &quot;aws_s3_bucket&quot; &quot;reports&quot; {
+        id                          = &quot;homestay-lesson8-reports&quot;
+      ~ tags                        = {
+          ~ &quot;purpose&quot; = &quot;reports&quot; -&gt; &quot;scratch&quot;
+            &quot;team&quot;    = &quot;data&quot;
+        }
+...
+This is a refresh-only plan, so Terraform will not take any actions to undo
+these. ...
+</code></pre>
+<p>Read the arrow from left to right: the state had <code>reports</code>, the real bucket now has <code>scratch</code>.</p>
+<p>The normal <code>terraform plan</code> shows the same fact with the arrow the other way round:</p>
+<pre><code>  # aws_s3_bucket.reports will be updated in-place
+  ~ resource &quot;aws_s3_bucket&quot; &quot;reports&quot; {
+        id                          = &quot;homestay-lesson8-reports&quot;
+      ~ tags                        = {
+          ~ &quot;purpose&quot; = &quot;scratch&quot; -&gt; &quot;reports&quot;
+            &quot;team&quot;    = &quot;data&quot;
+        }
+...
+Plan: 0 to add, 1 to change, 0 to destroy.
+</code></pre>
+<p>Here the arrow reads: the real bucket has <code>scratch</code>, apply will set <code>reports</code>, which is what the code says.</p>
+<h2>Then you decide</h2>
+<p><img alt="After a plan shows drift, the road splits. If the code is right, you apply and the real bucket goes back. If reality is right, you edit the code. Both roads end at No changes." src="../../images/stage8/import_and_drift/01_two_ways_out_of_drift.png" /></p>
+<ul>
+<li><strong>The change was wrong.</strong> Run <code>terraform apply</code>. The code wins.</li>
+<li><strong>The change was right.</strong> Write it into the code. Then <code>terraform plan</code> says <code>No changes</code>, and apply touches nothing real.</li>
+</ul>
+<p>Terraform cannot know which one it is. Ask the person who made the change.</p>
+<h2>apply -refresh-only</h2>
+<p><code>terraform apply -refresh-only</code> writes the new facts into the state. It changes nothing real. It also changes nothing in your code.</p>
+<p>So it does not accept a change by itself. After it, the state says <code>scratch</code>, the real bucket still says <code>scratch</code>, and the next plan still wants to set <code>reports</code>:</p>
+<pre><code>Plan: 0 to add, 1 to change, 0 to destroy.
+</code></pre>
+<p>Only an edit to the code keeps the change.</p>
+<h2>Find drift early</h2>
+<p>Drift that nobody sees for months is hard to explain. Many teams run a plan every day in CI:</p>
+<pre><code class="language-bash">terraform plan -detailed-exitcode
+echo $?
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>no changes</td>
+</tr>
+<tr>
+<td>1</td>
+<td>error</td>
+</tr>
+<tr>
+<td>2</td>
+<td>there is something to change</td>
+</tr>
+</tbody>
+</table>
+<p>The CI job fails or sends a message when the code is 2.</p>
+<p>On real AWS, the better fix is to stop hand changes: most people get read-only access, and changes go through Terraform.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Applying an import that still says <code>1 to change</code>.</strong> It changes the real thing to match your half-written code. Here it would delete the tags.</li>
+<li><strong><code>Configuration for import target does not exist</code>.</strong> You wrote the import block without the resource block.</li>
+<li><strong><code>Cannot import non-existent remote object</code>.</strong> The <code>id</code> is wrong, or the thing was never made.</li>
+<li><strong>Using <code>apply -refresh-only</code> to keep a change.</strong> The code still says the old value, and the next apply puts it back.</li>
+<li><strong>Applying without reading.</strong> A normal apply removes hand changes, also the ones that were right.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

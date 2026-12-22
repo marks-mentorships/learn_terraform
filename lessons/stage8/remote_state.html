@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>State for a team</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>State for a team</h1>
+<p>Until now, the state of each folder sat in a file next to your code. That is fine while you are the only person. The homestay company now has two people on the same setup: Linh and An.</p>
+<h2>Two laptops, two state files</h2>
+<p>The state is Terraform&rsquo;s record of what it has made. By default it is the file <code>terraform.tfstate</code> in the folder. Git does not carry it to your colleague, and it should not: the state can hold secrets.</p>
+<p>Linh applies this code on her laptop:</p>
+<pre><code>resource &quot;random_pet&quot; &quot;bookings&quot; {
+  prefix = &quot;homestay-bookings&quot;
+}
+</code></pre>
+<p>An has the same code, but not Linh&rsquo;s state file. Before the team shared the state, An&rsquo;s plan said this:</p>
+<pre><code>  # random_pet.bookings will be created
+  + resource &quot;random_pet&quot; &quot;bookings&quot; {
+      + id        = (known after apply)
+      + length    = 2
+      + prefix    = &quot;homestay-bookings&quot;
+      + separator = &quot;-&quot;
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p>The thing exists already, but An&rsquo;s Terraform knows nothing about it. With real resources, the second apply makes a duplicate or fails because the name is taken.</p>
+<h2>A backend is where the state lives</h2>
+<p>A <strong>backend</strong> is the place where Terraform keeps the state. The default backend is <code>local</code>: a file in the folder. A team uses a shared one. Here it is a bucket, through the <code>s3</code> backend:</p>
+<pre><code>terraform {
+  backend &quot;s3&quot; {
+    bucket       = &quot;homestay-lesson8-state&quot;
+    key          = &quot;bookings/terraform.tfstate&quot;
+    region       = &quot;us-east-1&quot;
+    use_lockfile = true
+  }
+}
+</code></pre>
+<ul>
+<li><code>bucket</code> is the bucket that holds the state.</li>
+<li><code>key</code> is the path of the state file inside the bucket. Each configuration needs its own key.</li>
+<li><code>region</code> is the region of the bucket.</li>
+<li><code>use_lockfile = true</code> turns on the lock. More on that below.</li>
+</ul>
+<p><img alt="Linh and An work at two laptops. One bucket between them holds terraform.tfstate and terraform.tfstate.tflock. An's apply holds the lock, so Linh's plan has to wait." src="../../images/stage8/remote_state/01_one_state_one_lock.png" /></p>
+<h2>No variables in a backend</h2>
+<p>Terraform reads the backend block before it reads anything else. So the block cannot use variables:</p>
+<pre><code>Error: Variables not allowed
+
+  on backend.tf line 7, in terraform:
+   7:     bucket = var.b
+
+Variables may not be used here.
+</code></pre>
+<p>Settings that are secret, or true only on one computer, go in a separate file. You pass it to <code>init</code>:</p>
+<pre><code class="language-bash">terraform init -backend-config=localstack.hcl
+</code></pre>
+<p><code>localstack.hcl</code> holds what only LocalStack needs:</p>
+<pre><code>access_key                  = &quot;test&quot;
+secret_key                  = &quot;test&quot;
+use_path_style              = true
+skip_credentials_validation = true
+skip_metadata_api_check     = true
+skip_requesting_account_id  = true
+endpoints                   = { s3 = &quot;http://localhost:4566&quot; }
+</code></pre>
+<p>On real AWS you do not need most of this, and you never write keys into a file in the repository.</p>
+<h2>Moving an existing state</h2>
+<p>Linh already has a local state. After she adds the backend block, Terraform stops until she runs <code>init</code>:</p>
+<pre><code>Error: Backend initialization required, please run &quot;terraform init&quot;
+
+Reason: Initial configuration of the requested backend &quot;s3&quot;
+</code></pre>
+<p><code>init</code> sees the old state and asks what to do with it:</p>
+<pre><code>Initializing the backend...
+Do you want to copy existing state to the new backend?
+  Pre-existing state was found while migrating the previous &quot;local&quot; backend to the
+  newly configured &quot;s3&quot; backend. No existing state was found in the newly
+  configured &quot;s3&quot; backend. Do you want to copy this state to the new &quot;s3&quot;
+  backend? Enter &quot;yes&quot; to copy and &quot;no&quot; to start with an empty state.
+
+  Enter a value: 
+
+Successfully configured the backend &quot;s3&quot;! Terraform will automatically
+use this backend unless the backend configuration changes.
+...
+</code></pre>
+<p>Answer <code>yes</code>. With <code>no</code>, the new state is empty and Terraform forgets what it made.</p>
+<p>Afterwards the state is in the bucket. The local <code>terraform.tfstate</code> is an empty file, and <code>terraform.tfstate.backup</code> holds the old copy. <code>terraform state list</code> still works, because it reads from the bucket.</p>
+<p>If you change the backend settings later, <code>init</code> stops and offers two flags. <code>-migrate-state</code> copies the state to the new place. <code>-reconfigure</code> does not copy it.</p>
+<h2>The lock</h2>
+<p>Two applies at the same time could overwrite each other&rsquo;s state. With <code>use_lockfile = true</code>, Terraform first writes a second object next to the state: <code>terraform.tfstate.tflock</code>. This is the <strong>lock</strong>. Terraform deletes it when the command ends.</p>
+<p><code>plan</code> takes the lock too, not only <code>apply</code>.</p>
+<h2>Worked example: An holds the lock</h2>
+<p>An runs <code>terraform apply</code>. It stops at <code>Enter a value:</code> and An goes for lunch. The bucket now holds two objects:</p>
+<pre><code>2026-12-22 13:47:09        724 bookings/terraform.tfstate
+2026-12-22 13:47:43        247 bookings/terraform.tfstate.tflock
+</code></pre>
+<p>Linh runs <code>terraform plan</code>:</p>
+<pre><code>Error: Error acquiring the state lock
+
+Error message: operation error S3: PutObject, https response error
+StatusCode: 412, RequestID: 2af6328a-2c01-420a-80a9-f098e2241e6f, HostID:
+s9lzHYrFp76ZVxRcpX9+5cjAnEH2ROuNkd2BHfIa6UkFVdtjf5mKR3/eTPFvsiP/XV/VLi31234=,
+api error PreconditionFailed: At least one of the pre-conditions you
+specified did not hold
+Lock Info:
+  ID:        0a7f4792-fba3-6e93-864d-88f5450e8667
+  Path:      homestay-lesson8-state/bookings/terraform.tfstate
+  Operation: OperationTypeApply
+  Who:       an@an-laptop
+  Version:   1.16.1
+  Created:   2026-12-22 13:47:43.925074 +0000 UTC
+  Info:      
+
+...
+</code></pre>
+<p>Read it line by line:</p>
+<ul>
+<li><code>StatusCode: 412</code> and <code>PreconditionFailed</code>: Linh&rsquo;s Terraform tried to write the lock object, and one was there already.</li>
+<li><code>ID</code>: the number of this lock. <code>force-unlock</code> needs it.</li>
+<li><code>Path</code>: which state is locked.</li>
+<li><code>Operation</code>: what the other person is doing. Here, an apply.</li>
+<li><code>Who</code>: the person and the computer. Ask this person.</li>
+<li><code>Created</code>: when the lock was taken, in UTC.</li>
+</ul>
+<p>The right move is to wait, or to ask An.</p>
+<h2>force-unlock</h2>
+<p>A lock can stay behind when a laptop loses power or a CI job is killed. Then nobody is working, but the lock object is still there. You remove it with the ID from the error:</p>
+<pre><code class="language-bash">terraform force-unlock 0a7f4792-fba3-6e93-864d-88f5450e8667
+</code></pre>
+<pre><code>Do you really want to force-unlock?
+  Terraform will remove the lock on the remote state.
+  This will allow local Terraform commands to modify this state, even though it
+  may still be in use. Only 'yes' will be accepted to confirm.
+
+  Enter a value: 
+Terraform state has been successfully unlocked!
+...
+</code></pre>
+<p>Use it only when you are sure that nobody is working. If An&rsquo;s apply is still running, you take away its protection.</p>
+<h2>The state bucket comes first</h2>
+<p>Terraform cannot keep its state in a bucket that it has not made yet. So somebody makes the state bucket before the first <code>init</code>, outside this configuration: by hand, or with a small separate configuration.</p>
+<p>Turn on <strong>versioning</strong> for it. The bucket then keeps old copies of the state, and you can get one back after a mistake. Also keep the bucket private: the state can hold secrets.</p>
+<h2>Older guides use DynamoDB</h2>
+<p>Many guides lock with a DynamoDB table and the argument <code>dynamodb_table</code>. Terraform now warns about it:</p>
+<pre><code>The parameter &quot;dynamodb_table&quot; is deprecated. Use parameter &quot;use_lockfile&quot;
+instead.
+</code></pre>
+<p><code>use_lockfile</code> needs Terraform 1.11 or newer to be a stable feature.</p>
+<h2>Reading another team&rsquo;s outputs</h2>
+<p>One configuration can read the outputs of another through its state. The data source is <code>terraform_remote_state</code>. Linh&rsquo;s configuration has an output:</p>
+<pre><code>output &quot;bookings_name&quot; {
+  value = random_pet.bookings.id
+}
+</code></pre>
+<p>Another folder reads it:</p>
+<pre><code>data &quot;terraform_remote_state&quot; &quot;bookings&quot; {
+  backend = &quot;s3&quot;
+  config = {
+    bucket                      = &quot;homestay-lesson8-state&quot;
+    key                         = &quot;bookings/terraform.tfstate&quot;
+    region                      = &quot;us-east-1&quot;
+    access_key                  = &quot;test&quot;
+    secret_key                  = &quot;test&quot;
+    use_path_style              = true
+    skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_requesting_account_id  = true
+    endpoints                   = { s3 = &quot;http://localhost:4566&quot; }
+  }
+}
+
+output &quot;from_the_other_team&quot; {
+  value = data.terraform_remote_state.bookings.outputs.bookings_name
+}
+</code></pre>
+<pre><code>...
+Outputs:
+
+from_the_other_team = &quot;homestay-bookings-giving-locust&quot;
+</code></pre>
+<p>Whoever reads outputs this way can read the whole state, secrets included. You do not practise this one.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Answering <code>no</code> to &ldquo;copy existing state&rdquo;.</strong> The new state is empty, and the next plan wants to create everything again.</li>
+<li><strong>Leaving out <code>use_lockfile = true</code>.</strong> It works without any error, and two people can write at the same time.</li>
+<li><strong>Two configurations with the same <code>key</code>.</strong> They share one state and each wants to destroy the other&rsquo;s resources.</li>
+<li><strong><code>force-unlock</code> while a colleague is working.</strong> Check <code>Who</code>, then ask.</li>
+<li><strong>Variables in the backend block.</strong> Use <code>-backend-config=FILE</code>.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
