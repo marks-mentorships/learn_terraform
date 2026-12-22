@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Containers as resources</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Containers as resources</h1>
+<p>Linh wants a small warehouse on every analyst&rsquo;s laptop. You know <code>docker run</code>. Here Terraform runs the containers, so the setup is written down and can be repeated.</p>
+<h2>Terraform talks to your Docker</h2>
+<p>The <strong>docker provider</strong> asks the Docker on your computer to create things. It does not follow <code>docker context</code>. So run this once in every new terminal tab:</p>
+<pre><code class="language-bash">source ~/learn_terraform/env.sh
+</code></pre>
+<p>It sets <code>DOCKER_HOST</code>, the address where Docker listens. Docker must be running.</p>
+<h2>The image</h2>
+<pre><code class="language-hcl">resource &quot;docker_image&quot; &quot;web&quot; {
+  name         = &quot;nginx:1.29-alpine&quot;
+  keep_locally = true
+}
+</code></pre>
+<p><code>docker_image</code> pulls an image. <code>keep_locally = true</code> means that <code>terraform destroy</code> leaves the image on your computer. The next exercise does not download it again.</p>
+<h2>The container</h2>
+<pre><code class="language-hcl">resource &quot;docker_container&quot; &quot;web&quot; {
+  name  = &quot;lesson-web&quot;
+  image = docker_image.web.image_id
+
+  ports {
+    internal = 80
+    external = 8090
+    ip       = &quot;127.0.0.1&quot;
+  }
+}
+</code></pre>
+<ul>
+<li><code>image</code> is a reference. Terraform pulls the image before it creates the container.</li>
+<li><code>ports</code> is a block: braces, no equals sign. Port 8090 on your computer goes to port 80 in the container.</li>
+<li><code>env</code> sets environment variables, as a list: <code>env = ["TEAM=data"]</code>.</li>
+<li><code>upload</code> is a block too. It writes a text into a file in the container, with <code>file</code> and <code>content</code>.</li>
+</ul>
+<p><img alt="Terraform at the top creates three resources. The warehouse container and the loader container are dashed boxes. The loader reaches the warehouse by its name over the network. The volume under the warehouse stays." src="../../images/stage4/docker_provider/01_what_stays.png" /></p>
+<h2>Worked example</h2>
+<p>The two blocks above are the whole <code>main.tf</code>, with a <code>providers.tf</code> next to it. Do the same in a scratch folder of your own if you want to follow along. After <code>terraform init</code>:</p>
+<pre><code class="language-bash">terraform plan -no-color
+</code></pre>
+<pre><code>Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # docker_container.web will be created
+  + resource &quot;docker_container&quot; &quot;web&quot; {
+...
+      + name                                        = &quot;lesson-web&quot;
+...
+      + ports {
+          + external = 8090
+          + internal = 80
+          + ip       = &quot;127.0.0.1&quot;
+          + protocol = &quot;tcp&quot;
+        }
+    }
+
+  # docker_image.web will be created
+...
+Plan: 2 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p>After <code>terraform apply</code>, <code>curl -s localhost:8090</code> answers with the nginx welcome page.</p>
+<p>Now change <code>external</code> from 8090 to 8091 and plan again:</p>
+<pre><code>-/+ destroy and then create replacement
+
+Terraform will perform the following actions:
+
+  # docker_container.web must be replaced
+-/+ resource &quot;docker_container&quot; &quot;web&quot; {
+...
+      ~ ports {
+          ~ external = 8090 -&gt; 8091 # forces replacement
+            # (3 unchanged attributes hidden)
+        }
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p><code>-/+</code> means: destroy the container, then create a new one. The line with <code># forces replacement</code> says why.</p>
+<h2>Data must live somewhere else</h2>
+<p>Most changes to a container replace it: ports, env, image, upload. A few settings, such as <code>restart</code>, change in place. Whatever a container wrote inside itself is lost with it.</p>
+<p>A <strong>volume</strong> is storage that Docker keeps outside the container. It is a resource of its own:</p>
+<pre><code class="language-hcl">resource &quot;docker_volume&quot; &quot;data&quot; {
+  name = &quot;lesson-data&quot;
+}
+</code></pre>
+<p>The container mounts it with a <code>volumes</code> block:</p>
+<pre><code class="language-hcl">  volumes {
+    volume_name    = docker_volume.data.name
+    container_path = &quot;/var/lib/postgresql&quot;
+  }
+</code></pre>
+<p>The <code>postgres:18</code> image keeps its data under <code>/var/lib/postgresql</code>. Older versions used <code>/var/lib/postgresql/data</code>, and many guides still show that path. With <code>postgres:18-alpine</code>, a volume mounted on the old path makes the container stop with an error.</p>
+<h2>Containers find each other by name</h2>
+<p>A <strong>network</strong> connects containers. On a network that you made yourself, a container&rsquo;s name is also its host name.</p>
+<pre><code class="language-hcl">resource &quot;docker_network&quot; &quot;lesson&quot; {
+  name = &quot;lesson-net&quot;
+}
+</code></pre>
+<p>Each container that joins it has this block:</p>
+<pre><code class="language-hcl">  networks_advanced {
+    name = docker_network.lesson.name
+  }
+</code></pre>
+<p>A container outside the network cannot find the name. This is what <code>psql</code> in such a container says:</p>
+<pre><code>psql: error: could not translate host name &quot;lesson-db&quot; to address: Name does not resolve
+</code></pre>
+<h2>Wait until the database answers</h2>
+<p>A container can run while the database in it is still starting. A <strong>healthcheck</strong> is a command that Docker runs to ask &ldquo;are you ready?&rdquo;. With <code>wait = true</code>, apply goes on only when the healthcheck passes.</p>
+<pre><code class="language-hcl">  wait = true
+
+  healthcheck {
+    test     = [&quot;CMD-SHELL&quot;, &quot;pg_isready -h localhost -U postgres&quot;]
+    interval = &quot;2s&quot;
+    retries  = 20
+  }
+</code></pre>
+<p><code>wait = true</code> needs a healthcheck. Without one, this provider version stops the apply with an error.</p>
+<h2>Make it again on purpose</h2>
+<p>Sometimes you want a fresh container although nothing changed. <code>-replace</code> takes an address:</p>
+<pre><code class="language-bash">terraform apply -replace=docker_container.db
+</code></pre>
+<p>The plan shows <code>-/+</code> for that one resource. Volumes it mounts are not touched.</p>
+<h2>Honest note</h2>
+<p>For a few containers on one laptop, <code>docker compose</code> is simpler. Docker is here because it is a cheap place to practise. Plans, replacements and references work the same way with cloud resources. There, a replaced database costs money and can lose data.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Writing <code>ports = { ... }</code>. It is a block, so there is no equals sign.</li>
+<li>Writing <code>image = "docker_image.web.image_id"</code> in quotes. That is a text, not a reference.</li>
+<li>Keeping data in a container without a volume, then changing one setting.</li>
+<li>Mounting the postgres 18 volume at <code>/var/lib/postgresql/data</code>.</li>
+<li>Forgetting <code>source env.sh</code>, so the provider cannot find Docker.</li>
+<li>Using a port that another program holds. Find it with <code>lsof -i :8088</code>.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

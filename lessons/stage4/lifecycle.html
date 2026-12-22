@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lifecycle rules</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Lifecycle rules</h1>
+<p>Tuan typed <code>terraform destroy</code> in the wrong terminal tab. <strong>Lifecycle rules</strong> are settings inside a resource that change how Terraform treats it.</p>
+<h2>Terraform does what the code says</h2>
+<p>Terraform does not know that a volume holds three years of bookings. If the code says remove it, the plan says remove it. It does the same when the code is wrong. The plan warns you only if you read it.</p>
+<h2>prevent_destroy</h2>
+<pre><code class="language-hcl">resource &quot;docker_volume&quot; &quot;keep&quot; {
+  name = &quot;lesson-keep&quot;
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+</code></pre>
+<p>Every plan that would destroy this resource now stops with an error. That includes a replacement, such as a new <code>name</code>.</p>
+<p><img alt="Two volumes and one terraform destroy. The logs volume is erased. The prod data volume has a padlock named prevent_destroy. Below, another person holds the labels of a container, named ignore_changes." src="../../images/stage4/lifecycle/01_two_rules.png" /></p>
+<h2>Worked example</h2>
+<p>After <code>terraform apply</code> of the volume above:</p>
+<pre><code class="language-bash">terraform destroy -no-color
+</code></pre>
+<pre><code>...
+Plan: 0 to add, 0 to change, 1 to destroy.
+
+Error: Instance cannot be destroyed
+
+  on main.tf line 1:
+   1: resource &quot;docker_volume&quot; &quot;keep&quot; {
+
+Resource docker_volume.keep has lifecycle.prevent_destroy set, but the plan
+calls for this resource to be destroyed. To avoid this error and continue
+with the plan, either disable lifecycle.prevent_destroy or reduce the scope
+of the plan using the -target option.
+</code></pre>
+<p>Nothing is destroyed. When one resource is protected, the whole destroy stops.</p>
+<h2>The gap</h2>
+<p>The rule lives in the code. Delete the whole <code>resource</code> block and the rule is gone with it. This is the plan after removing the block above:</p>
+<pre><code>  # docker_volume.keep will be destroyed
+  # (because docker_volume.keep is not in configuration)
+...
+Plan: 0 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p>No error. So still read every plan.</p>
+<h2>ignore_changes</h2>
+<p>Sometimes somebody else owns one argument. <code>ignore_changes</code> tells Terraform to set it when it creates the resource, and to leave it alone after that.</p>
+<p>Here is a real change by hand. The container was made by Terraform, then someone ran <code>docker update --restart=always lesson-web</code>. The next plan wants to undo it:</p>
+<pre><code>  # docker_container.web will be updated in-place
+  ~ resource &quot;docker_container&quot; &quot;web&quot; {
+...
+      ~ restart                                     = &quot;always&quot; -&gt; &quot;no&quot;
+</code></pre>
+<p>With this rule in the container:</p>
+<pre><code class="language-hcl">  lifecycle {
+    ignore_changes = [restart]
+  }
+</code></pre>
+<p>the same situation gives:</p>
+<pre><code>No changes. Your infrastructure matches the configuration.
+</code></pre>
+<p>The list holds argument names without quotes. The rule also ignores changes that you make to that argument in your own code.</p>
+<p>In the next exercise the ignored argument is <code>labels</code>. Docker cannot change the labels of a running container by hand (<code>docker update</code> has no option for it). The check therefore changes the label&rsquo;s variable and expects no changes.</p>
+<h2>Keep the list short</h2>
+<p><code>ignore_changes = all</code> ignores every argument. You change <code>env</code> in the code, and the plan says &ldquo;No changes&rdquo;. It also hides <strong>drift</strong>, a real difference between the thing and the code that you would want to know about.</p>
+<h2>create_before_destroy</h2>
+<p>A replacement normally destroys first, then creates. <code>create_before_destroy = true</code> reverses it: the new one first, then the old one goes. It fails when both need the same name or port:</p>
+<pre><code>Error: Unable to create container: Error response from daemon: Conflict. The container name &quot;/lesson-web&quot; is already in use by container &quot;5ed1cb87bd93f8099b759c04ed9c18932fca857e18de0427466591d7e018aceb&quot;. You have to remove (or rename) that container to be able to reuse that name.
+</code></pre>
+<p>Docker allows one container per name.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Putting <code>lifecycle</code> outside the resource. It goes inside the braces.</li>
+<li>Quoting the names: <code>["labels"]</code> is the old form. Write <code>[labels]</code>.</li>
+<li>Trusting <code>prevent_destroy</code> as a backup. It is not one.</li>
+<li>Using <code>ignore_changes = all</code> to silence a plan you do not understand.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

@@ -1,0 +1,113 @@
+topic: stage4
+questions:
+  - id: stage4_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A `docker_image` has `keep_locally = true`. You run `terraform destroy`. What happens to the image?"
+    options:
+      a: "It stays on your computer"
+      b: "It is deleted from your computer and from Docker Hub"
+      c: "Terraform stops with an error"
+      d: "It is turned into a volume"
+    answer: a
+    explanation: |
+      `keep_locally = true` tells the provider to leave the image when the resource is destroyed. The next apply does not download it again.
+    related_item: first_container
+
+  - id: stage4_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You change `env` of a running `docker_container` from `POSTGRES_PASSWORD=learn` to `POSTGRES_PASSWORD=other`. What does the plan show?"
+    options:
+      a: "`~` update in place, the same container keeps running"
+      b: "`-/+` the container is replaced"
+      c: "`+` a second container is added next to the first one"
+      d: "No changes"
+    answer: b
+    explanation: |
+      The environment of a container cannot be changed after it is created. The plan marks `env` with "forces replacement".
+    related_item: docker_provider
+
+  - id: stage4_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A Postgres container will be replaced next week. Where must its data be so that the new container finds it?"
+    options:
+      a: "In the image"
+      b: "In the file system of the old container"
+      c: "In a volume mounted by the container"
+      d: "In `terraform.tfstate`"
+    answer: c
+    explanation: |
+      A volume lives outside the container, so it survives the replacement. The state records what exists, not the rows of your tables.
+    related_item: warehouse_volume
+
+  - id: stage4_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A loader container must reach a warehouse container by the name `tf-net-warehouse`. What makes that name work?"
+    options:
+      a: "Both publish a port on 127.0.0.1"
+      b: "Both use the same image"
+      c: "The loader has `depends_on` for the warehouse"
+      d: "Both join the same `docker_network`"
+    answer: d
+    explanation: |
+      On a network that you made, Docker resolves container names. `depends_on` only sets the order of creation.
+    related_item: load_on_a_network
+
+  - id: stage4_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A container has `wait = true` and a healthcheck. When does apply finish with that container?"
+    options:
+      a: "As soon as Docker has created and started it"
+      b: "When the healthcheck reports healthy"
+      c: "When the container stops"
+      d: "After exactly 60 seconds"
+    answer: b
+    explanation: |
+      With `wait = true` apply waits for the healthy state, up to `wait_timeout` (60 seconds by default). Without a healthcheck this provider version refuses `wait`.
+    related_item: docker_provider
+
+  - id: stage4_06
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A volume has `prevent_destroy = true`. A colleague deletes the whole `resource` block and runs `terraform apply`. What happens?"
+    options:
+      a: "The plan stops: Instance cannot be destroyed"
+      b: "The volume stays, but leaves the state"
+      c: "The plan destroys the volume"
+      d: "Terraform writes the block back"
+    answer: c
+    explanation: |
+      The rule is part of the block. Without the block there is no rule, so the plan destroys the volume. Read the plan.
+    related_item: lifecycle
+
+  - id: stage4_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why is `ignore_changes = all` dangerous?"
+    options:
+      a: "Code edits and drift no longer show in the plan"
+      b: "Terraform deletes the resource on the next apply"
+      c: "The state file is emptied"
+      d: "Every plan replaces the resource"
+    answer: a
+    explanation: |
+      Terraform ignores every argument, so a real change in the code or on the machine gives "No changes". List only the arguments that somebody else owns.
+    related_item: protect_the_data
+
+  - id: stage4_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Nothing in your code changed, but you want a fresh `docker_container.warehouse`. Which command?"
+    options:
+      a: "`terraform plan -refresh-only`"
+      b: "`terraform apply -refresh-only -var container=warehouse`"
+      c: "`terraform apply -replace=docker_container.warehouse`"
+      d: "`terraform destroy`"
+    answer: c
+    explanation: |
+      `-replace=ADDRESS` plans a replacement of that one resource. `terraform destroy` would remove everything in the folder.
+    related_item: warehouse_volume
