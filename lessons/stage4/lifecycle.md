@@ -20,7 +20,7 @@ resource "docker_volume" "keep" {
 
 Every plan that would destroy this resource now stops with an error. That includes a replacement, such as a new `name`.
 
-![Two volumes and one terraform destroy. The logs volume is erased. The prod data volume has a padlock named prevent_destroy. Below, another person holds the labels of a container, named ignore_changes.](../../images/stage4/lifecycle/01_two_rules.png)
+![terraform destroy in two different folders. A logs volume with no rule is erased. A prod data volume with a padlock, prevent_destroy, ends in the error Instance cannot be destroyed. Below, another person holds the labels of a container, named ignore_changes.](../../images/stage4/lifecycle/01_two_rules.png)
 
 ## Worked example
 

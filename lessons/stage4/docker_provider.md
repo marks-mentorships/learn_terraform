@@ -43,7 +43,7 @@ resource "docker_container" "web" {
 - `env` sets environment variables, as a list: `env = ["TEAM=data"]`.
 - `upload` is a block too. It writes a text into a file in the container, with `file` and `content`.
 
-![Terraform at the top creates three resources. The warehouse container and the loader container are dashed boxes. The loader reaches the warehouse by its name over the network. The volume under the warehouse stays.](../../images/stage4/docker_provider/01_what_stays.png)
+![Terraform at the top creates three resources. The lesson-db container and the lesson-loader container are dashed boxes. The loader reaches lesson-db by its name over the network. The volume lesson-data under lesson-db stays.](../../images/stage4/docker_provider/01_what_stays.png)
 
 ## Worked example
 
@@ -172,7 +172,7 @@ Sometimes you want a fresh container although nothing changed. `-replace` takes 
 terraform apply -replace=docker_container.db
 ```
 
-The plan shows `-/+` for that one resource. Volumes it mounts are not touched.
+The plan shows `-/+` for that one resource. The named volume it mounts is not touched.
 
 ## Honest note
 

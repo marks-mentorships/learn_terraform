@@ -43,7 +43,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><code>env</code> sets environment variables, as a list: <code>env = ["TEAM=data"]</code>.</li>
 <li><code>upload</code> is a block too. It writes a text into a file in the container, with <code>file</code> and <code>content</code>.</li>
 </ul>
-<p><img alt="Terraform at the top creates three resources. The warehouse container and the loader container are dashed boxes. The loader reaches the warehouse by its name over the network. The volume under the warehouse stays." src="../../images/stage4/docker_provider/01_what_stays.png" /></p>
+<p><img alt="Terraform at the top creates three resources. The lesson-db container and the lesson-loader container are dashed boxes. The loader reaches lesson-db by its name over the network. The volume lesson-data under lesson-db stays." src="../../images/stage4/docker_provider/01_what_stays.png" /></p>
 <h2>Worked example</h2>
 <p>The two blocks above are the whole <code>main.tf</code>, with a <code>providers.tf</code> next to it. Do the same in a scratch folder of your own if you want to follow along. After <code>terraform init</code>:</p>
 <pre><code class="language-bash">terraform plan -no-color
@@ -132,7 +132,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.
 <p>Sometimes you want a fresh container although nothing changed. <code>-replace</code> takes an address:</p>
 <pre><code class="language-bash">terraform apply -replace=docker_container.db
 </code></pre>
-<p>The plan shows <code>-/+</code> for that one resource. Volumes it mounts are not touched.</p>
+<p>The plan shows <code>-/+</code> for that one resource. The named volume it mounts is not touched.</p>
 <h2>Honest note</h2>
 <p>For a few containers on one laptop, <code>docker compose</code> is simpler. Docker is here because it is a cheap place to practise. Plans, replacements and references work the same way with cloud resources. There, a replaced database costs money and can lose data.</p>
 <h2>Common mistakes</h2>
