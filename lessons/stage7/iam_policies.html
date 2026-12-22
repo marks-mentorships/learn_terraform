@@ -46,7 +46,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </tr>
 </tbody>
 </table>
-<p>A <strong>policy</strong> is a JSON document with a list of statements. Each statement holds an effect, actions and resources. It does not name the principal. The policy applies to whoever it is attached to.</p>
+<p>A <strong>policy</strong> is a JSON document with a list of statements. Each statement holds an effect, actions and resources. A permission policy does not name the principal: it applies to whatever it is attached to. The trust policy, below, does name one.</p>
 <h2>The bucket and the files in it</h2>
 <p>IAM names every thing with an <strong>ARN</strong> (Amazon Resource Name). S3 has two kinds:</p>
 <table>
@@ -80,7 +80,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>A <strong>role</strong> is a hat with policies on it. Who wears the hat gets those rights, for a while.</p>
 <p>The <strong>trust policy</strong> is the doorman: it says who may put the hat on. It is also a policy document, with the action <code>sts:AssumeRole</code> and a <code>principals</code> block. An AWS service is named like <code>glue.amazonaws.com</code>.</p>
 <p><img alt="A Glue job wants to take a role. The doorman, the trust policy, lists who may take it: glue.amazonaws.com. The role is drawn as a hat. A card hangs from it, the policy: s3:ListBucket on the bucket and s3:GetObject on gold/*. In the bucket, gold/ can be read, silver/ and bronze/ are closed." src="../../images/stage7/iam_policies/01_role_hat.png" /></p>
-<p>So a working role has three or four pieces:</p>
+<p>So a working role has four pieces:</p>
 <table>
 <thead>
 <tr>
@@ -185,7 +185,7 @@ resource &quot;aws_iam_role_policy_attachment&quot; &quot;dashboard&quot; {
 EOT
 </code></pre>
 <p>Each <code>statement</code> block became one entry. A list with one item is written as plain text. <code>Version</code> is the version of the policy language. It is not a date of yours.</p>
-<p>Before the first apply, <code>terraform console</code> answers <code>(known after apply)</code>. <code>terraform plan</code> already shows the JSON.</p>
+<p>Before the first apply, <code>terraform console</code> answers <code>(known after apply)</code>. <code>terraform plan</code> already shows the content, as <code>jsonencode({...})</code>.</p>
 <p>Then check what hangs on the role:</p>
 <pre><code class="language-console">$ docker exec tf-localstack awslocal iam list-attached-role-policies --role-name homestay-demo-dashboard
 {
@@ -198,7 +198,7 @@ EOT
 }
 </code></pre>
 <h2>LocalStack stores policies but does not enforce them</h2>
-<p>The free LocalStack keeps your policies and checks nothing. To show it, a user with <strong>no policy at all</strong> got its own key. With that key:</p>
+<p>The free LocalStack keeps your policies and checks nothing. To show it, the example folder also made the bucket <code>homestay-demo-reports</code> with one file, <code>reports/monthly.txt</code>. Then a user with <strong>no policy at all</strong> got its own key. These commands ran inside the LocalStack container with that key:</p>
 <pre><code class="language-console">$ awslocal s3 cp s3://homestay-demo-reports/reports/monthly.txt -
 42 bookings
 $ awslocal s3 rm s3://homestay-demo-reports/reports/monthly.txt

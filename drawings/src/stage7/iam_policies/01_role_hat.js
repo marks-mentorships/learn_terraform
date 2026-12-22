@@ -14,7 +14,7 @@ text('who may take the role:',640,195,36);
 text('glue.amazonaws.com',640,255,36);
 person(640,900,{s:0.62,look:-1});
 text('the doorman',640,990,44);
-arrow([[345,545],[450,420],[640,355],[810,350],[910,330],[960,300]],{stroke:BLUE});
+arrow([[470,520],[540,420],[660,345],[810,350],[910,330],[960,300]],{stroke:BLUE});
 
 // the role as a hat
 text('role',1100,100,52);
@@ -46,6 +46,5 @@ text('silver/',1500,480,48,'start');
 text('closed',1705,570,56);
 text('bronze/',1500,730,48,'start');
 text('closed',1705,820,56);
-line(1490,875,1920,685,{stroke:GREY}); line(1490,625,1920,435,{stroke:GREY});
 arrow([[1360,720],[1420,500],[1510,360],[1600,310]]);
 signature();

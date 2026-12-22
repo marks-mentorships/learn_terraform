@@ -13,7 +13,7 @@ Every permission answers four questions.
 | On what? | **resource** | the files under `gold/` |
 | Yes or no? | **effect** | `Allow` or `Deny` |
 
-A **policy** is a JSON document with a list of statements. Each statement holds an effect, actions and resources. It does not name the principal. The policy applies to whoever it is attached to.
+A **policy** is a JSON document with a list of statements. Each statement holds an effect, actions and resources. A permission policy does not name the principal: it applies to whatever it is attached to. The trust policy, below, does name one.
 
 ## The bucket and the files in it
 
@@ -44,7 +44,7 @@ The **trust policy** is the doorman: it says who may put the hat on. It is also 
 
 ![A Glue job wants to take a role. The doorman, the trust policy, lists who may take it: glue.amazonaws.com. The role is drawn as a hat. A card hangs from it, the policy: s3:ListBucket on the bucket and s3:GetObject on gold/*. In the bucket, gold/ can be read, silver/ and bronze/ are closed.](../../images/stage7/iam_policies/01_role_hat.png)
 
-So a working role has three or four pieces:
+So a working role has four pieces:
 
 | Piece | Block | Says |
 |---|---|---|
@@ -142,7 +142,7 @@ EOT
 
 Each `statement` block became one entry. A list with one item is written as plain text. `Version` is the version of the policy language. It is not a date of yours.
 
-Before the first apply, `terraform console` answers `(known after apply)`. `terraform plan` already shows the JSON.
+Before the first apply, `terraform console` answers `(known after apply)`. `terraform plan` already shows the content, as `jsonencode({...})`.
 
 Then check what hangs on the role:
 
@@ -160,7 +160,7 @@ $ docker exec tf-localstack awslocal iam list-attached-role-policies --role-name
 
 ## LocalStack stores policies but does not enforce them
 
-The free LocalStack keeps your policies and checks nothing. To show it, a user with **no policy at all** got its own key. With that key:
+The free LocalStack keeps your policies and checks nothing. To show it, the example folder also made the bucket `homestay-demo-reports` with one file, `reports/monthly.txt`. Then a user with **no policy at all** got its own key. These commands ran inside the LocalStack container with that key:
 
 ```console
 $ awslocal s3 cp s3://homestay-demo-reports/reports/monthly.txt -
