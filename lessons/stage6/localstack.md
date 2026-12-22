@@ -166,6 +166,7 @@ Real AWS keeps your data after you close your computer. It can cost money. It al
 - Running `awslocal` on your own computer. It is inside the container: put `docker exec tf-localstack` in front.
 - A wrong port in `endpoints`. The error says `connection refused`.
 - Forgetting `source ~/learn_terraform/env.sh` in a new tab.
+- `failed to get shared config profile`. Your tab has the variable `AWS_PROFILE` with a profile that does not exist. Run `unset AWS_PROFILE`.
 - Restarting Docker, then thinking that Terraform lost your bucket. Run `terraform apply` again.
 
 Press `n` to move on.

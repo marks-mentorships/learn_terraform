@@ -158,6 +158,7 @@ Plan: 1 to add, 0 to change, 0 to destroy.
 <li>Running <code>awslocal</code> on your own computer. It is inside the container: put <code>docker exec tf-localstack</code> in front.</li>
 <li>A wrong port in <code>endpoints</code>. The error says <code>connection refused</code>.</li>
 <li>Forgetting <code>source ~/learn_terraform/env.sh</code> in a new tab.</li>
+<li><code>failed to get shared config profile</code>. Your tab has the variable <code>AWS_PROFILE</code> with a profile that does not exist. Run <code>unset AWS_PROFILE</code>.</li>
 <li>Restarting Docker, then thinking that Terraform lost your bucket. Run <code>terraform apply</code> again.</li>
 </ul>
 <p>Press <code>n</code> to move on.</p>

@@ -442,7 +442,7 @@ stages:
         terraform_checks:
           rules:
             - {type: "docker_inspect", name: "LocalStack 4.14.0 is running", object: "tf-localstack", values: {"State.Running": true, "Config.Image": "localstack/localstack:4.14.0"}}
-            - {type: "file", name: "no endpoint uses the wrong port", path: "main.tf", matches: "\\A(?![\\s\\S]*localhost:9999)", message: "Fix all three endpoints, not only sts."}
+            - {type: "file", name: "no endpoint uses the wrong port", path: "main.tf", matches: "\\A(?![\\s\\S]*localhost:9999)", message: "`localhost:9999` is still in main.tf. Fix all three endpoints."}
             - {type: "output", name: "the account is LocalStack's", output: "account_id", value: "000000000000"}
             - {type: "clean_plan", name: "nothing left to change"}
 

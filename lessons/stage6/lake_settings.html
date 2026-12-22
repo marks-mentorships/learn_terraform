@@ -99,7 +99,7 @@ Plan: 0 to add, 1 to change, 0 to destroy.
 bronze/config/fees.csv  False   44
 </code></pre>
 <p><strong>Without <code>etag</code>, Terraform does not see that the content changed.</strong> The path in <code>source</code> is the same, so the plan says <code>No changes</code>. The bucket keeps the old file.</p>
-<p>On real AWS, <code>etag</code> does not work for objects that are encrypted with a KMS key, or for large files (over 16 MB). Use <code>source_hash = filemd5(...)</code> there. It does the same job.</p>
+<p>On real AWS, <code>etag</code> does not work for objects that are encrypted with a KMS key, or for large files that are uploaded in parts. Use <code>source_hash = filemd5(...)</code> there. It also notices when your local file changes.</p>
 <h2>Many files</h2>
 <p><code>fileset(folder, pattern)</code> returns the names of the files that match:</p>
 <pre><code class="language-bash">echo 'fileset(&quot;config&quot;, &quot;*.csv&quot;)' | terraform console
