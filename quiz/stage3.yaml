@@ -1,0 +1,113 @@
+topic: stage3
+questions:
+  - id: stage3_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`variable \"city\"` has `type = string` and no `default`. Nothing sets it. What does `terraform plan -input=false` do?"
+    options:
+      a: "It fails: no value for a required variable"
+      b: "It uses an empty text as the value of city"
+      c: "It skips every resource that reads var.city"
+      d: "It reuses the value from the last apply in the state"
+    answer: a
+    explanation: |
+      A variable without a default is required. In a terminal Terraform asks for the value. With `-input=false` it stops with "No value for required variable".
+    related_item: input_variables
+
+  - id: stage3_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The default of `city` is `Hanoi`. `terraform.tfvars` says `Hue`. You run `terraform plan -var city=Dalat`. Which value is used?"
+    options:
+      a: "`Hanoi`, the default in the code"
+      b: "`Dalat`, from the command line"
+      c: "`Hue`, from terraform.tfvars"
+      d: "None, the plan fails on two values"
+    answer: b
+    explanation: |
+      `-var` on the command line is stronger than `terraform.tfvars`, and both are stronger than the default. Two values are not an error.
+    related_item: input_variables
+
+  - id: stage3_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A validation has `condition = var.nights >= 1 && var.nights < 30`. Which value is refused?"
+    options:
+      a: "`nights = 1`"
+      b: "`nights = 29.5`"
+      c: "`nights = 30`"
+      d: "`nights = 29`"
+    answer: c
+    explanation: |
+      The condition must be true for the value to pass. `30 < 30` is false, so 30 is refused. With `<=` it would pass.
+    related_item: validate_a_variable
+
+  - id: stage3_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You build the text `homestay-${var.environment}` once and use it in five resources. Nobody may set it from outside. What do you use?"
+    options:
+      a: "A variable with a default value"
+      b: "An output block"
+      c: "A terraform.tfvars file"
+      d: "A value in a locals block"
+    answer: d
+    explanation: |
+      A local is built inside the configuration and cannot be set from outside. A variable is an input, so `-var` could change it.
+    related_item: locals_and_outputs
+
+  - id: stage3_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: 'A resource `local_file.layer` has `for_each = toset(["bronze", "gold"])`. What is the address of the gold copy?'
+    options:
+      a: '`local_file.gold`'
+      b: '`resource.local_file.layer[1]`'
+      c: '`local_file.layer["gold"]`'
+      d: '`local_file.layer.gold`'
+    answer: c
+    explanation: |
+      With `for_each`, the key goes in brackets after the resource name. Numbers such as `[1]` come from `count`.
+    related_item: one_per_layer
+
+  - id: stage3_06
+    difficulty: hard
+    type: multiple_choice
+    prompt: 'Three files use `count` over `["Hanoi", "Hue", "Da Nang"]`, and each file name holds the city. You remove `"Hue"`. What does the plan do?'
+    options:
+      a: "Destroys only the Hue file"
+      b: "Replaces [1] and destroys [2]"
+      c: "Replaces all three of the files"
+      d: "Renames [2] to [1] in the state"
+    answer: b
+    explanation: |
+      `count` knows copies by number. Number 1 now means Da Nang, so it is replaced. Number 2 no longer exists, so it is destroyed. `for_each` would destroy only Hue.
+    related_item: one_per_layer
+
+  - id: stage3_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`local.all` lists `bookings` (enabled: true), `users` (enabled: false) and `hosts` (enabled: true). What does `{ for t in local.all : t.name => t if t.enabled }` return?"
+    options:
+      a: "A map with the keys bookings and hosts"
+      b: "A list of the three table names"
+      c: "A map with all three, users set to null"
+      d: "The number 2"
+    answer: a
+    explanation: |
+      Curly braces and `=>` build a map. `if` keeps only the elements where the condition is true, so `users` is left out.
+    related_item: tables_from_yaml
+
+  - id: stage3_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Your code has `output \"report_file\"`. After `terraform apply`, how does a script get only its value?"
+    options:
+      a: "`terraform show report_file`"
+      b: "`terraform state show output.report_file`"
+      c: "`terraform console report_file`"
+      d: "`terraform output -raw report_file`"
+    answer: d
+    explanation: |
+      Outputs are printed after an apply, and `terraform output` shows them again. `-raw` prints the bare value without quotes, which suits a script.
+    related_item: locals_and_outputs

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Inputs, locals and outputs</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Inputs, locals and outputs</h1>
+<p>Linh wants the same bookings report for Hanoi, Hue and Da Nang. So far every value in your code is typed in. This page gives a configuration inputs, checked values, shared values and results.</p>
+<h2>Variables</h2>
+<p>A <strong>variable</strong> is an input of your configuration.</p>
+<pre><code class="language-hcl">variable &quot;city&quot; {
+  type        = string
+  description = &quot;City of the report&quot;
+  default     = &quot;Hanoi&quot;
+}
+</code></pre>
+<p><code>type</code> says what the value may be. Common types are <code>string</code>, <code>number</code>, <code>bool</code>, <code>list(string)</code>, <code>set(string)</code> and <code>map(string)</code>. <code>description</code> tells the next person what to put there. <code>default</code> is used when nobody gives a value.</p>
+<p>You read the value with <code>var.city</code>. As a value on its own you write <code>var.city</code>, without quotes. Inside a text you write <code>"Bookings for ${var.city}"</code>.</p>
+<p>A variable without a <code>default</code> is required. In a terminal, Terraform stops and asks for it:</p>
+<pre><code class="language-text">var.city
+  Enter a value:
+</code></pre>
+<p>With <code>-input=false</code>, as in scripts and pipelines, it does not ask. It fails:</p>
+<pre><code class="language-text">Error: No value for required variable
+
+  on main.tf line 1:
+   1: variable &quot;city&quot; {
+
+The root module input variable &quot;city&quot; is not set, and has no default value.
+Use a -var or -var-file command line argument to provide a value for this
+variable.
+</code></pre>
+<h2>Ways to set a value</h2>
+<p><img alt="Four places can set the variable city, from weakest to strongest: the default, the environment variable TF_VAR_city, the file terraform.tfvars, and -var on the command line, which wins. An output hands the file name back to terraform output." src="../../images/stage3/variables_and_outputs/01_values_in_values_out.png" /></p>
+<p>From weakest to strongest:</p>
+<ol>
+<li><code>default</code> in the variable block.</li>
+<li>The environment variable <code>TF_VAR_city</code>.</li>
+<li>The file <code>terraform.tfvars</code>, which Terraform reads by itself.</li>
+<li><code>-var</code> on the command line.</li>
+</ol>
+<p>A file with another name, such as <code>prod.tfvars</code>, is read only when you name it with <code>-var-file=prod.tfvars</code>. It counts as part of the command line. With several <code>-var</code> and <code>-var-file</code> options, the last one wins.</p>
+<p>A <code>.tfvars</code> file holds only names and values:</p>
+<pre><code class="language-hcl">city = &quot;Hue&quot;
+</code></pre>
+<p>In a test folder, the default was <code>Hanoi</code>, <code>terraform.tfvars</code> said <code>Hue</code> and <code>TF_VAR_city</code> said <code>Dalat</code>. These are the lines with <code>city =</code> from each plan:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TF_VAR_city=Dalat terraform plan -var 'city=Da Nang'</code></td>
+<td><code>+ city = "Da Nang"</code></td>
+</tr>
+<tr>
+<td><code>TF_VAR_city=Dalat terraform plan</code></td>
+<td><code>+ city = "Hue"</code></td>
+</tr>
+<tr>
+<td>same, after removing <code>terraform.tfvars</code></td>
+<td><code>+ city = "Dalat"</code></td>
+</tr>
+<tr>
+<td><code>terraform plan</code>, with none of them</td>
+<td><code>+ city = "Hanoi"</code></td>
+</tr>
+</tbody>
+</table>
+<h2>One code, one file of values per environment</h2>
+<p>An <strong>environment</strong> is a separate copy of your setup, such as dev for trying things and prod for real users. The code stays the same. Only a small file of values differs: <code>dev.tfvars</code> and <code>prod.tfvars</code>.</p>
+<pre><code class="language-text">terraform plan -var-file=dev.tfvars
+terraform plan -var-file=prod.tfvars
+</code></pre>
+<p>Be careful. One folder has one state. Here <code>dev.tfvars</code> was applied first, then the same folder was planned with <code>prod.tfvars</code>:</p>
+<pre><code class="language-text">  # local_file.config must be replaced
+-/+ resource &quot;local_file&quot; &quot;config&quot; {
+...
+      ~ filename             = &quot;out/dev.txt&quot; -&gt; &quot;out/prod.txt&quot; # forces replacement
+...
+Plan: 1 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p>Terraform does not add prod next to dev. It replaces dev with prod. To keep both, each environment needs its own state. A later stage shows how.</p>
+<h2>Validation</h2>
+<p>A <strong>validation</strong> block checks a value before Terraform does anything with it. <code>condition</code> must be <code>true</code> for good values. <code>error_message</code> is what people see when it is <code>false</code>.</p>
+<p>Two tools for conditions:</p>
+<ul>
+<li><code>contains(list, value)</code> is <code>true</code> when the value is in the list.</li>
+<li><code>&amp;&amp;</code> means &ldquo;and&rdquo;. <code>var.nights &gt;= 1 &amp;&amp; var.nights &lt;= 30</code> is <code>true</code> from 1 to 30.</li>
+</ul>
+<h2>Locals</h2>
+<p>A <strong>local</strong> is a value you build once and use many times. The block is <code>locals</code>, with an s. You read it with <code>local.</code>, without an s. Nobody can set a local from outside. That is what variables are for.</p>
+<h2>Outputs</h2>
+<p>An <strong>output</strong> is a result that people and scripts can read after an apply.</p>
+<h2>Worked example</h2>
+<pre><code class="language-hcl">variable &quot;city&quot; {
+  type        = string
+  description = &quot;City of the report&quot;
+  default     = &quot;Hanoi&quot;
+
+  validation {
+    condition     = contains([&quot;Hanoi&quot;, &quot;Hue&quot;, &quot;Da Nang&quot;], var.city)
+    error_message = &quot;city must be Hanoi, Hue or Da Nang.&quot;
+  }
+}
+
+locals {
+  report_name = &quot;${lower(var.city)}-bookings&quot;
+}
+
+resource &quot;local_file&quot; &quot;report&quot; {
+  filename = &quot;out/${local.report_name}.txt&quot;
+  content  = &quot;Bookings for ${var.city}\n&quot;
+}
+
+output &quot;report_file&quot; {
+  value = local_file.report.filename
+}
+</code></pre>
+<p><code>lower</code> makes a text lowercase. First a city that is not in the list:</p>
+<pre><code class="language-text">$ terraform plan -var city=Saigon
+
+Planning failed. Terraform encountered an error while generating this plan.
+
+
+Error: Invalid value for variable
+
+  on main.tf line 1:
+   1: variable &quot;city&quot; {
+    ├────────────────
+    │ var.city is &quot;Saigon&quot;
+
+city must be Hanoi, Hue or Da Nang.
+
+This was checked by the validation rule at main.tf:6,3-13.
+</code></pre>
+<p>Nothing was created. The bad value stopped at the plan. Now a good one:</p>
+<pre><code class="language-text">$ terraform apply -var city=Hue
+...
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+report_file = &quot;out/hue-bookings.txt&quot;
+</code></pre>
+<p>Read outputs at any time. <code>-raw</code> prints only the value, which is what a script wants:</p>
+<pre><code class="language-text">$ terraform output
+report_file = &quot;out/hue-bookings.txt&quot;
+$ terraform output -raw report_file
+out/hue-bookings.txt
+</code></pre>
+<p>Now run it again with another city. A value with a space needs quotes:</p>
+<pre><code class="language-text">$ terraform apply -var 'city=Da Nang'
+...
+      ~ filename             = &quot;out/hue-bookings.txt&quot; -&gt; &quot;out/da nang-bookings.txt&quot; # forces replacement
+...
+Plan: 1 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p>The Hue report is replaced, for the same reason as dev and prod above.</p>
+<h2>Secrets</h2>
+<p>Never put a password in a <code>.tfvars</code> file that goes into Git. Everyone who can read the repository can read it, also in old commits.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Quotes around a reference: <code>"var.city"</code> is the text <code>var.city</code>, not the value.</li>
+<li><code>locals.report_name</code>. Write <code>local.report_name</code>.</li>
+<li>A file named <code>terraform.tfvar</code>, without the last <code>s</code>. Terraform does not read it.</li>
+<li>A range with <code>&gt;</code> where you meant <code>&gt;=</code>. Then the first allowed value is refused.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

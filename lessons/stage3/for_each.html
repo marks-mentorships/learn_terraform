@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>for_each: one block, many resources</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>for_each: one block, many resources</h1>
+<p>Tuan copied a resource block three times and changed the city in each copy. In one copy he forgot the file name. Copy and paste is where typos start. <code>for_each</code> lets you write the block once.</p>
+<h2>One block and a collection</h2>
+<p><code>for_each</code> takes a <strong>set</strong> of strings or a <strong>map</strong>. A set is a collection without order and without duplicates. A map holds keys with values. Terraform makes one copy of the resource for each element.</p>
+<p>Inside the block, <code>each.key</code> is the name of the copy and <code>each.value</code> is its value. In a set they are the same.</p>
+<h2>Addresses</h2>
+<p><img alt="On the left, one block with for_each makes local_file.layer bronze, silver and gold, each with its own file. On the right, count numbers three cities 0, 1 and 2. After removing Hue, number 1 is replaced and number 2 is destroyed." src="../../images/stage3/for_each/01_names_or_numbers.png" /></p>
+<p>Each copy has its own address, with the key in brackets: <code>local_file.layer["bronze"]</code>. In the shell, put the whole address in single quotes:</p>
+<pre><code class="language-bash">terraform state show 'local_file.city[&quot;Hue&quot;]'
+</code></pre>
+<p>Without them, zsh says <code>no matches found</code>, and bash removes the double quotes, so Terraform cannot read the address.</p>
+<h2>count, and why names are better</h2>
+<p><code>count = 3</code> also makes copies, but it numbers them: <code>[0]</code>, <code>[1]</code>, <code>[2]</code>. Here three cities came from a list with <code>count</code>. Then <code>Hue</code>, the middle one, was removed:</p>
+<pre><code class="language-text">  # local_file.city[1] must be replaced
+...
+          - City: Hue
+          + City: Da Nang
+...
+  # local_file.city[2] will be destroyed
+  # (because index [2] is out of range for count)
+...
+Plan: 1 to add, 0 to change, 2 to destroy.
+</code></pre>
+<p>Da Nang moved from number 2 to number 1, so Terraform touched it too. The same removal with <code>for_each</code> touches only Hue:</p>
+<pre><code class="language-text">  # local_file.city[&quot;Hue&quot;] will be destroyed
+  # (because key [&quot;Hue&quot;] is not in for_each map)
+...
+Plan: 0 to add, 0 to change, 1 to destroy.
+</code></pre>
+<p>Use <code>for_each</code> for things with names.</p>
+<h2>A list is not a set</h2>
+<p>A list typed in the code needs <code>toset</code>: <code>for_each = toset(["Hanoi", "Hue"])</code>. Without it:</p>
+<pre><code class="language-text">Error: Invalid for_each argument
+
+  on main.tf line 2, in resource &quot;local_file&quot; &quot;city&quot;:
+   2:   for_each = [&quot;Hanoi&quot;, &quot;Hue&quot;]
+
+The given &quot;for_each&quot; argument value is unsuitable: the &quot;for_each&quot; argument
+must be a map, or set of strings, and you have provided a value of type
+tuple.
+</code></pre>
+<p>A <strong>tuple</strong> is what Terraform calls a list typed like this. A variable with <code>type = set(string)</code> is already a set.</p>
+<h2>Worked example: cities</h2>
+<p>From a set:</p>
+<pre><code class="language-hcl">variable &quot;cities&quot; {
+  type    = set(string)
+  default = [&quot;Hanoi&quot;, &quot;Hue&quot;, &quot;Da Nang&quot;]
+}
+
+resource &quot;local_file&quot; &quot;city&quot; {
+  for_each = var.cities
+
+  filename = &quot;out/${each.key}.txt&quot;
+  content  = &quot;City: ${each.value}\n&quot;
+}
+</code></pre>
+<pre><code class="language-text">$ terraform apply
+...
+Plan: 3 to add, 0 to change, 0 to destroy.
+...
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+$ terraform state list
+local_file.city[&quot;Da Nang&quot;]
+local_file.city[&quot;Hanoi&quot;]
+local_file.city[&quot;Hue&quot;]
+</code></pre>
+<p>The same from a map, with a region as the value:</p>
+<pre><code class="language-hcl">variable &quot;cities&quot; {
+  type = map(string)
+  default = {
+    &quot;Hanoi&quot;   = &quot;north&quot;
+    &quot;Hue&quot;     = &quot;central&quot;
+    &quot;Da Nang&quot; = &quot;central&quot;
+  }
+}
+
+resource &quot;local_file&quot; &quot;city&quot; {
+  for_each = var.cities
+
+  filename = &quot;out/${each.key}.txt&quot;
+  content  = &quot;${each.key} is in the ${each.value} region\n&quot;
+}
+</code></pre>
+<pre><code class="language-text">$ terraform apply
+...
+Plan: 3 to add, 0 to change, 3 to destroy.
+...
+Apply complete! Resources: 3 added, 0 changed, 3 destroyed.
+$ cat out/Hue.txt
+Hue is in the central region
+</code></pre>
+<p>The addresses stay the same. The files are replaced because their text changed.</p>
+<h2>Data in a file</h2>
+<p>Other people can edit a list without touching your code. Put it in a YAML file, here <code>cities.yaml</code>:</p>
+<pre><code class="language-yaml">- name: Hanoi
+  region: north
+  open: true
+- name: Hue
+  region: central
+  open: false
+- name: Da Nang
+  region: central
+  open: true
+</code></pre>
+<p><code>file("cities.yaml")</code> reads the text of the file. <code>yamldecode</code> turns that text into a list of objects.</p>
+<h2>A for expression</h2>
+<p><code>for_each</code> does not take a list of objects. A <strong>for expression</strong> turns the list into a map, and <code>if</code> filters it:</p>
+<pre><code class="language-hcl">locals {
+  all_cities  = yamldecode(file(&quot;cities.yaml&quot;))
+  open_cities = { for c in local.all_cities : c.name =&gt; c if c.open }
+}
+
+resource &quot;local_file&quot; &quot;city&quot; {
+  for_each = local.open_cities
+
+  filename = &quot;out/${each.value.region}/${each.key}.txt&quot;
+  content  = &quot;City: ${each.value.name}\n&quot;
+}
+</code></pre>
+<p>Read it as: for every <code>c</code> in the list, make an entry with key <code>c.name</code> and value <code>c</code>, only if <code>c.open</code> is true. Here <code>each.value</code> is one whole object, so you read its fields with <code>each.value.region</code>.</p>
+<p><code>terraform console</code> shows what an expression returns. Run <code>terraform init</code> first. Type the expression, and type <code>exit</code> to leave.</p>
+<pre><code class="language-text">$ terraform console
+&gt; local.open_cities
+{
+  &quot;Da Nang&quot; = {
+    &quot;name&quot; = &quot;Da Nang&quot;
+    &quot;open&quot; = true
+    &quot;region&quot; = &quot;central&quot;
+  }
+  &quot;Hanoi&quot; = {
+    &quot;name&quot; = &quot;Hanoi&quot;
+    &quot;open&quot; = true
+    &quot;region&quot; = &quot;north&quot;
+  }
+}
+</code></pre>
+<p>Hue is not there. The plan has two files:</p>
+<pre><code class="language-text">      + filename             = &quot;out/central/Da Nang.txt&quot;
+...
+      + filename             = &quot;out/north/Hanoi.txt&quot;
+...
+Plan: 2 to add, 0 to change, 0 to destroy.
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li>Giving <code>for_each</code> a list. Use <code>toset</code> or a for expression.</li>
+<li>Using <code>each.value</code> without a field when the value is an object.</li>
+<li>An address without single quotes in the shell.</li>
+<li>Changing <code>count</code> to <code>for_each</code> on applied resources. The addresses change from <code>[0]</code> to <code>["Hanoi"]</code>, so Terraform replaces them unless you add <code>moved</code> blocks.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
