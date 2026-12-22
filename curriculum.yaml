@@ -90,7 +90,7 @@ stages:
         verifier: terraform
         terraform_checks:
           rules:
-            - {type: "previous_state", name: "version 1 was applied first", address: "local_file.schema", values: {"content": {"json": [{"name": "id", "type": "INTEGER"}, {"name": "created_at", "type": "TIMESTAMP"}]}}, message: "Press x, apply version 1, then edit and apply again."}
+            - {type: "previous_state", name: "version 1 was applied first", address: "local_file.schema", differs: "content", message: "Press x, apply version 1, then edit and apply again."}
             - {type: "state_resource", name: "version 2 is applied", address: "local_file.schema", values: {"content": {"json": [{"name": "id", "type": "INTEGER"}, {"name": "created_at", "type": "TIMESTAMP"}, {"name": "nights", "type": "INTEGER"}]}}}
             - {type: "clean_plan", name: "nothing left to change"}
 
@@ -331,7 +331,7 @@ stages:
           rules:
             - {type: "config_refers", name: "docker_container.warehouse volumes uses docker_volume.data.name", address: "docker_container.warehouse", argument: "volumes", to: "docker_volume.data.name"}
             - {type: "docker_exec", name: "the three bookings are there", container: "tf-warehouse", cmd: "psql -U postgres -tAc \"SELECT count(*) FROM bookings\"", expect: "^3$", message: "Load bookings.sql, step 4."}
-            - {type: "previous_state", name: "the container was replaced", address: "docker_container.warehouse", differs: "id", message: "Replace the container with -replace, step 5."}
+            - {type: "docker_logs", name: "a new container found the old data", container: "tf-warehouse", expect: "Skipping initialization", lacks: "PostgreSQL init process complete", message: "Replace the container with -replace, step 5."}
             - {type: "docker_inspect", name: "the volume is mounted", object: "tf-warehouse", values: {"Mounts.0.Name": "tf-warehouse-data", "Mounts.0.Destination": "/var/lib/postgresql"}}
             - {type: "clean_plan", name: "nothing left to change"}
 
@@ -487,7 +487,6 @@ stages:
         terraform_checks:
           rules:
             - {type: "s3_keys", name: "the three CSV files, and only those", bucket: "homestay-lake-raw", keys: ["bronze/bookings/bookings_2020-01.csv", "bronze/bookings/bookings_2020-02.csv", "bronze/bookings/bookings_2020-03.csv"], exact: true}
-            - {type: "config_refers", name: "aws_s3_object.bookings etag uses each.value", address: "aws_s3_object.bookings", argument: "etag", to: "each.value"}
             - {type: "docker_exec", name: "the added line is in the bucket", container: "tf-localstack", cmd: "awslocal s3 cp s3://homestay-lake-raw/bronze/bookings/bookings_2020-03.csv -", expect: "^301,5,2,2020-03-31 23:00:00,1,26\\.00$", message: "Add the line to data/bookings_2020-03.csv, then apply again."}
             - {type: "clean_plan", name: "nothing left to change"}
 

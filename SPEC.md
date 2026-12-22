@@ -135,7 +135,7 @@ if __name__ == "__main__":
 
 `seed_env` matters: the engine runs `setup.sh` with an empty home folder, so the docker command inside it no longer knows the learner's Docker context.
 
-This file was run with learn_engine at commit 5760960 (after tag v0.1.0): the course starts, lists 56 items, and `reset --yes` seeds every exercise.
+This file was run with learn_engine v0.1.0: the course starts, lists 56 items, and `reset --yes` seeds every exercise.
 
 ## The data
 
@@ -186,7 +186,7 @@ One class, `TerraformVerifier`, key `terraform`, in `verifier/terraform.py`. It 
 | `clean_plan` | a plan has no changes to resources or outputs | `terraform plan -out`, then `terraform show -json` |
 | `plan_with` | a plan with other variables gives these values, only these resources, these changes, or this error; `destroy: true` plans a destroy | same |
 | `config_refers` | an argument uses a reference, not a typed-in value | the `configuration` part of the plan JSON |
-| `previous_state` | the state before the last change held this resource | `terraform.tfstate.backup` |
+| `previous_state` | the state before the last change held this resource, with another value for `differs` | `terraform.tfstate.backup` |
 | `destroyed` | resources existed and are all gone | `terraform.tfstate` and its backup |
 | `file` | a file (or folder) exists, has this text, matches, or is absent | |
 | `answer` | a `key = value` line in answers.txt is right; the value is fixed or read from the learner's state | |
@@ -194,12 +194,13 @@ One class, `TerraformVerifier`, key `terraform`, in `verifier/terraform.py`. It 
 | `tests_pass` | the learner's tests pass, and fail on every broken main.tf in the fixtures | `terraform test -json` |
 | `docker_inspect` | a container has these properties | Docker |
 | `docker_exec` | a command in a container prints this | Docker |
+| `docker_logs` | the log of a container holds one text and lacks another | Docker |
 | `http_get` | a page answers with this text | Docker |
 | `aws` | LocalStack answers with these values | `docker exec tf-localstack awslocal ...` |
 | `s3_keys` | a bucket holds these keys | same |
 | `policy_allows` | a stored policy allows and refuses these action and resource pairs | same, then worked out in Python |
 
-An expected value may be plain, `{json: value}` (the attribute is a JSON text; compare what it means, not its spaces) or `{contains: [...]}`.
+An expected value may be plain, `{json: value}` (the attribute is a JSON text; compare what it means, not its spaces) or `{contains: [...]}`. A list with one element counts as that element, because IAM accepts both.
 
 `policy_allows` knows Effect, Action and Resource. It refuses a policy with conditions or NotAction, because it cannot judge one.
 
@@ -209,6 +210,7 @@ A check takes about 1 second with the local providers. With the AWS provider it 
 
 All of these were seen with the pinned versions.
 
+- An apply without changes can still rewrite `terraform.tfstate.backup` when the docker provider is in use. So no check of a Docker exercise reads the backup.
 - `terraform init` asks registry.terraform.io for versions even with a lock file and a full cache. Offline it fails. `plan`, `apply` and the checks do not need the internet with local providers.
 - The plugin cache is used for each folder as a link. `.terraform/` stays small. The committed lock files hold checksums for macOS and Linux, arm64 and x86_64.
 - The Docker provider does not follow `docker context`. `env.sh` sets `DOCKER_HOST`. Without it, the provider needs /var/run/docker.sock.
@@ -226,7 +228,7 @@ All of these were seen with the pinned versions.
 
 ## Tests to write
 
-`tests/test_solutions.py` seeds each exercise into a temporary course root and checks four things: the fresh folder fails; the folder fails after `init` and `apply` of the untouched scaffold; the solution exits with 0; the checks then pass. Add the cases under "Also fails". Mark the exercises of Stages 4 and 6 to 9 so that they are skipped when Docker is not there. Set `TF_PLUGIN_CACHE_DIR` once for the whole run.
+`tests/test_solutions.py` seeds each exercise into a temporary course root and checks four things: the fresh folder fails; the folder fails after `init` and `apply` of the untouched scaffold; the solution exits with 0; the checks then pass. Add the cases under "Also fails". Add other correct answers too, and check that they pass: `each.key` in `upload_the_data`, trust policies written with `jsonencode` and lists, and one more `terraform apply` at the end of `change_a_file`, `warehouse_volume` and `destroy_it` (there, a second destroy). All of these were tried. Mark the exercises of Stages 4 and 6 to 9 so that they are skipped when Docker is not there. Set `TF_PLUGIN_CACHE_DIR` once for the whole run.
 
 The engine's `terraform-learn lint` checks paths, hints and quizzes. It wants every `exercise:` file to exist, and `playground/` is empty in a fresh clone. So CI must seed first:
 
@@ -517,7 +519,7 @@ resource "local_file" "schema" {
 
 **Untouched scaffold fails:** there is no backup state, and version 2 is missing.
 
-**Also fails.** Writing version 2 before the first apply: there is no earlier state with version 1.
+**Also fails.** Writing version 2 before the first apply: there is no earlier state with another content.
 
 **Hints.**
 
@@ -1427,11 +1429,11 @@ resource "docker_container" "warehouse" {
 
 **Solution.** docker_volume.data and a volumes block, apply, load, apply -replace. Run: `tests/solutions/warehouse_volume.sh`.
 
-**Check.** docker_container.warehouse volumes uses docker_volume.data.name (`config_refers`); the three bookings are there (`docker_exec`); the container was replaced (`previous_state`); the volume is mounted (`docker_inspect`); nothing left to change (`clean_plan`).
+**Check.** docker_container.warehouse volumes uses docker_volume.data.name (`config_refers`); the three bookings are there (`docker_exec`); a new container found the old data (`docker_logs`); the volume is mounted (`docker_inspect`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** the container uses an unnamed volume and has no table.
 
-**Also fails.** Not replacing the container: the state has no earlier container id.
+**Also fails.** Not replacing the container: its log shows that it made a new database, not that it found one.
 
 **Hints.**
 
@@ -2064,7 +2066,7 @@ resource "aws_s3_bucket" "lake" {
 
 **Solution.** aws_s3_object.bookings with fileset and filemd5, apply, append one line, apply. Run: `tests/solutions/upload_the_data.sh`.
 
-**Check.** the three CSV files, and only those (`s3_keys`); aws_s3_object.bookings etag uses each.value (`config_refers`); the added line is in the bucket (`docker_exec`); nothing left to change (`clean_plan`).
+**Check.** the three CSV files, and only those (`s3_keys`); the added line is in the bucket (`docker_exec`); nothing left to change (`clean_plan`).
 
 **Untouched scaffold fails:** the bucket is empty.
 

@@ -62,6 +62,8 @@ def _matches(got, want) -> bool:
             return False
     if isinstance(want, dict) and set(want) == {"contains"}:
         return isinstance(got, list) and all(x in got for x in want["contains"])
+    if isinstance(got, list) and len(got) == 1 and not isinstance(want, list):
+        got = got[0]  # IAM accepts "x" and ["x"], and gives back what the learner wrote
     return got == want
 
 
@@ -254,14 +256,11 @@ def config_refers(rule, ws):
 
 
 def previous_state(rule, ws):
-    """The state before the last change (terraform.tfstate.backup) held this resource."""
-    address = rule["address"]
+    """The state before the last change (terraform.tfstate.backup) held this resource with another value."""
+    address, key = rule["address"], rule["differs"]
     for r in ws.state_file("terraform.tfstate.backup")["resources"]:
         if f"{r['type']}.{r['name']}" == address and r["instances"]:
-            before = r["instances"][0]["attributes"]
-            _need(before, rule.get("values", {}), f"before your last apply, {address}")
-            key = rule.get("differs")
-            if key and ws.resources().get(address, {}).get(key) == before.get(key):
+            if ws.resources().get(address, {}).get(key) == r["instances"][0]["attributes"].get(key):
                 raise CheckError(f"{address} still has the same {key}")
             return
     raise CheckError(f"the state before your last apply did not hold {address}")
@@ -336,6 +335,16 @@ def docker_exec(rule, ws):
     out = _run(["docker", "exec", rule["container"], *shlex.split(rule["cmd"])], ws, rule["container"])
     if not re.search(rule["expect"], out, re.M):
         raise CheckError(f"{rule['container']} answered {out.strip()[-120:]!r}")
+
+
+def docker_logs(rule, ws):
+    try:
+        run = subprocess.run(["docker", "logs", rule["container"]], env=ws.env, text=True, timeout=TIMEOUT,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        raise CheckError("docker logs does not answer. Is Docker running?")
+    if run.returncode != 0 or rule["expect"] not in run.stdout or rule["lacks"] in run.stdout:
+        raise CheckError(f"the log of {rule['container']} does not show it")
 
 
 def http_get(rule, ws):
@@ -432,7 +441,7 @@ def tests_pass(rule, ws):
 
 RULES = {rule.__name__: rule for rule in (
     providers, fmt, validate, state_resource, state_addresses, output, clean_plan, plan_with, config_refers,
-    previous_state, destroyed, file, answer, docker_inspect, docker_exec, http_get, aws, s3_keys,
+    previous_state, destroyed, file, answer, docker_inspect, docker_exec, docker_logs, http_get, aws, s3_keys,
     policy_allows, saved_plan, tests_pass)}
 
 
