@@ -221,7 +221,7 @@ All of these were seen with the pinned versions.
 - `local_file` always replaces (`-/+`). It never updates in place. An S3 bucket's tags do.
 - LocalStack 4.14.0 does not enforce IAM. A user without any policy could list all buckets. `iam simulate-custom-policy` is not implemented.
 - LocalStack loses everything when its container stops or restarts. The state does not. Afterwards, plan wants to create the resources again, and apply repairs it.
-- When LocalStack is not running, `terraform plan` on an existing bucket does not stop with an error. After about 25 seconds it says that it will create the bucket. Tell learners to look at `docker compose ps` first.
+- When LocalStack is not running, `terraform plan` on an existing bucket does not stop with an error. It takes a long time (about 60 seconds with 9 retries) and lists the bucket as to be created. For versioning, objects and `aws_caller_identity` it ends with `connection refused` errors. Tell learners to look at `docker compose ps` first.
 - `aws_s3_bucket_lifecycle_configuration` takes 55 seconds to create on LocalStack. The course does not use it.
 - `plan -generate-config-out` for an S3 bucket writes read-only arguments such as `arn`, and the plan then fails. The course writes the resource by hand.
 - LocalStack turns the public access block on for every new bucket.
@@ -229,6 +229,8 @@ All of these were seen with the pinned versions.
 - `terraform test` with an empty test file says "Success! 0 passed, 0 failed."
 - postgres:18 keeps its data below /var/lib/postgresql. Older guides say /var/lib/postgresql/data.
 - `terraform validate` can print the same error several times.
+- A test run without `command = plan` applies for real. It can overwrite, and then delete, real local files.
+- A saved plan goes stale when the state changes. A change made by hand does not make it stale.
 
 ## Tests
 
@@ -284,7 +286,7 @@ Needs: Terraform.
 3. `terraform version` must say 1.11 or newer, and below 2.
 4. Docker: not before Stage 4. The Docker course sets it up. The images need about 2.5 GB of free disk, the providers 1 GB.
 5. Two tabs: tab 1 runs `terraform-learn`; tab 2 works in `playground/<id>/`.
-6. `source ~/learn_terraform/env.sh` in every new second tab: what its two settings do (provider cache, where Docker listens).
+6. `source ~/learn_terraform/env.sh` in every new second tab: what its three settings do (provider cache, no new-version notice, where Docker listens).
 7. `x` rebuilds a playground folder. In Stages 4 to 9 it also removes that exercise's own containers or buckets.
 8. `terraform init` needs the internet each time, even when the providers are cached: it asks registry.terraform.io for the list. Checks work offline.
 
@@ -339,8 +341,8 @@ terraform {
 
 **Hints.**
 
-1. Look at the entry for `random`. A new provider needs the same three lines: a name, a source and a version.
-2. The name on the left is the short name, `docker` or `aws`. The source is a text with a slash in it. Save the file before you run `terraform init`. If you ran init in a tab without `source ~/learn_terraform/env.sh`, the cache stays empty.
+1. Look at the entry for `random` inside `required_providers`. A new provider needs the same parts: a name, a source and a version.
+2. The name on the left is the short name, `docker` or `aws`. The source is a text with a slash in it. Save the file before you run `terraform init`. If you ran init in a tab without `source ~/learn_terraform/env.sh`, the cache stays empty: source it, delete the folder `.terraform` in the exercise folder, and run init again.
 3. ```hcl
        docker = {
          source  = "kreuzwerker/docker"
@@ -352,7 +354,15 @@ terraform {
        }
    ```
 
-   Then run `source ~/learn_terraform/env.sh` and `terraform init` in the same tab.
+   Then, in the exercise folder, run:
+
+   ```bash
+   source ~/learn_terraform/env.sh
+   rm -rf .terraform
+   terraform init
+   ```
+
+   The `rm` line only matters if you ran init before without `env.sh`. It does no harm otherwise.
 
 #### `hcl_syntax` (lesson): Reading and writing HCL
 
@@ -411,8 +421,8 @@ local {
 
 **Hints.**
 
-1. Start with the message of `terraform init`. It names a line and asks "Did you mean ...?".
-2. Two names are almost right: the block type at the bottom and the resource type at the top. One argument has an extra underscore. One text has no quotes.
+1. Start with the message of `terraform init`. It names a line and asks "Did you mean ...?". Fix that, then run `terraform validate` and read again.
+2. Two names are almost right: the block type at the bottom and the resource type at the top. One argument name has an extra underscore. One text has no quotes.
 3. - `local {` is `locals {`
    - `"local_files"` is `"local_file"`
    - `file_name` is `filename`
@@ -441,7 +451,7 @@ Needs: Terraform.
 
 **Outline.**
 
-1. `terraform init` once for each folder: it links the providers and writes `.terraform.lock.hcl`.
+1. `terraform init` once for each folder: it links the providers. The first init of a folder writes `.terraform.lock.hcl`; the course folders ship one, so init reuses it.
 2. `terraform plan` compares the code with what exists. It changes nothing.
 3. `terraform apply` shows the plan again and waits for the word yes.
 4. The symbols: `+` create, `~` update in place, `-` destroy, `-/+` destroy and then create.
@@ -581,9 +591,9 @@ safe_to_apply =
 
 **Hints.**
 
-1. Start at the last line, "Plan: 2 to add, 1 to change, 2 to destroy". Then find the resource behind each number. A replacement counts twice: once as add and once as destroy.
-2. Look at the lines that start with `#`. "must be replaced", "will be updated in-place" and "will be destroyed" answer three questions. Search for `forces replacement` for the fourth.
-3. The bucket `aws_s3_bucket.lake` gets a new name, and a bucket cannot be renamed: `bucket` forces the replacement. The logs bucket is changed in place. `aws_s3_object.old_export` is destroyed for good. A replaced bucket loses its files, so the plan is not safe.
+1. Start at the last line, `Plan: 2 to add, 1 to change, 2 to destroy`. Then find the resource behind each number. A replacement counts twice: once as add and once as destroy.
+2. Look at the lines that start with `#`. `must be replaced`, `will be updated in-place` and `will be destroyed` answer three questions. Search for `forces replacement` for the fourth.
+3. The bucket `aws_s3_bucket.lake` gets a new name, and a bucket cannot be renamed: `bucket` forces the replacement. The logs bucket is changed in place. `aws_s3_object.old_export` is destroyed for good. A replaced bucket is destroyed first. With files in it, the apply fails, or deletes them if `force_destroy` is on. So the plan is not safe.
 
 #### `dependencies` (lesson): How Terraform finds the order
 
@@ -768,7 +778,7 @@ port =
 **Hints.**
 
 1. All three answers come from two commands: `terraform state list` and `terraform state show`.
-2. A resource with for_each has one line for each copy, and every line counts. For the port, look at the attribute `result`.
+2. A resource with `for_each` has one line for each copy, and every line counts. For the port, look at the attribute `result`.
 3. ```bash
    terraform init
    terraform state list
@@ -776,7 +786,7 @@ port =
    terraform state show random_integer.warehouse_port
    ```
 
-   Copy `id` from the first show and `result` from the second, without quotes.
+   Count the lines of the list. Copy `id` from the first show and `result` from the second, without quotes.
 
 #### `find_the_secret` (exercise): Find the secret
 
@@ -822,7 +832,7 @@ output "warehouse_password" {
    }
    ```
 
-   Then `terraform apply`, and `grep '"result"' terraform.tfstate`. Copy the text between the quotes into answers.txt.
+   Then `terraform apply`, and `grep '"result"' terraform.tfstate`. Copy the text between the quotes into `answers.txt`.
 
 #### `refactoring` (lesson): Change the code, keep the resource
 
@@ -942,7 +952,7 @@ resource "local_file" "readme" {
 
 **Hints.**
 
-1. If you only delete the block, Terraform deletes the file. The `removed` block says what should happen instead.
+1. If you only delete the block, Terraform deletes the file. A `removed` block says what should happen instead.
 2. `from` is the address `local_file.campaigns`, without quotes. The resource block and the `removed` block cannot both be there. If the file is already gone, press `x`.
 3. ```hcl
    removed {
@@ -952,6 +962,8 @@ resource "local_file" "readme" {
      }
    }
    ```
+
+   Put it in place of the block `resource "local_file" "campaigns"`, then plan and apply.
 
 **Quiz topics, Stage 2** (`quiz/stage2.yaml`):
 
@@ -1023,8 +1035,8 @@ resource "local_file" "config" {
 
 **Hints.**
 
-1. You need three things: the declarations, the places where they are used, and a value for the one without a default.
-2. In a text you write `${var.environment}`. As a value on its own you write `var.environment`, without quotes. The file must be named exactly `terraform.tfvars`.
+1. You need three things: the declarations, the places where the values are used, and a value for the variable without a default.
+2. Declare each one with a `variable` block. In a text you write `${var.environment}`. As a value on its own you write `var.environment`, without quotes. The values file must be named exactly `terraform.tfvars`.
 3. ```hcl
    variable "environment" {
      type = string
@@ -1036,7 +1048,7 @@ resource "local_file" "config" {
    }
    ```
 
-   The file name is `"lake/${var.environment}/config.json"`. In jsonencode: `environment = var.environment` and `retention_days = var.retention_days`.
+   The file name is `"lake/${var.environment}/config.json"`. In `jsonencode`: `environment = var.environment` and `retention_days = var.retention_days`. The file `terraform.tfvars` holds one line: `environment = "dev"`.
 
 #### `validate_a_variable` (exercise): Refuse a bad value
 
@@ -1086,12 +1098,16 @@ resource "local_file" "config" {
 
 1. Each `validation` block goes inside its `variable` block. The condition must be true for good values.
 2. `contains(list, value)` is true when the value is in the list. For the range, join two comparisons with `&&`. Both 1 and 365 are allowed.
-3. ```hcl
+3. Inside `variable "environment"`:
+
+   ```hcl
      validation {
        condition     = contains(["dev", "staging", "prod"], var.environment)
        error_message = "environment must be dev, staging or prod."
      }
    ```
+
+   The condition inside `variable "retention_days"`, which also needs its own `error_message`:
 
    ```hcl
        condition     = var.retention_days >= 1 && var.retention_days <= 365
@@ -1141,7 +1157,7 @@ resource "local_file" "log" {
 **Hints.**
 
 1. The block is called `locals`, with an s. You read a value from it with `local.`, without an s.
-2. The prefix is used three times: in two file names and in one content. The output `report_file` takes its value from the resource, not from a text.
+2. The prefix is used three times: in two file names and in one content. Each result you hand out needs an `output` block. The output `report_file` takes its value from the resource, not from a typed text.
 3. ```hcl
    locals {
      prefix = "homestay-${var.environment}"
@@ -1156,7 +1172,7 @@ resource "local_file" "log" {
    }
    ```
 
-   The report's name is `"out/${local.prefix}-report.csv"`.
+   The report's name is `"out/${local.prefix}-report.csv"`. Change the other two places in the same way.
 
 #### `for_each` (lesson): for_each: one block, many resources
 
@@ -1220,7 +1236,7 @@ resource "local_file" "gold" {
 
 **Hints.**
 
-1. One block, and the only thing that differs between the copies is the name of the layer.
+1. You need one block. The only thing that differs between the copies is the name of the layer.
 2. `for_each = var.layers` goes first inside the resource. In the two texts, `${each.key}` stands for the layer.
 3. ```hcl
    variable "layers" {
@@ -1275,8 +1291,8 @@ locals {
 
 **Hints.**
 
-1. First look at the data: run `terraform console`, type `local.all_tables`, and leave with `exit`.
-2. The for expression has four parts: the list `local.all_tables`, the key `t.name`, the value `t`, and the condition `t.enabled`. In the resource, `each.value` is one table.
+1. First look at the data. Run `terraform init`, then `terraform console`. Type `local.all_tables`, and leave with `exit`.
+2. A for expression that builds a map has four parts: the list to read, the key, the value and the condition. Here you read `local.all_tables`, the key is the table's name and the value is the whole table. In the resource, `each.value` is one table.
 3. ```hcl
      tables = { for t in local.all_tables : t.name => t if t.enabled }
    ```
@@ -1320,7 +1336,7 @@ Needs: Terraform and Docker.
 4. Nearly every change to a container replaces it. So data must live somewhere else: `docker_volume`.
 5. The postgres:18 image keeps its data under /var/lib/postgresql, not /var/lib/postgresql/data as older versions did. Mount the volume there.
 6. `docker_network`: containers find each other by name.
-7. `wait = true` with a healthcheck: apply goes on when the database answers.
+7. `wait = true` with a healthcheck: apply goes on when the database answers. Without a healthcheck, `wait = true` is an error. postgres:18 exits with an error when a volume is mounted on `/var/lib/postgresql/data`: mount `/var/lib/postgresql`.
 8. `terraform apply -replace=ADDRESS`: make it again on purpose.
 9. Honest note: for a few containers on one laptop, docker compose is simpler. Here Docker is the cheap place to practise.
 
@@ -1362,8 +1378,8 @@ locals {
 
 **Hints.**
 
-1. Two resources: the image, and the container that uses it. The container's `image` is a reference, not a text.
-2. `ports` and `upload` are blocks: no equals sign, only braces. If port 8088 is taken, find the other program with `lsof -i :8088`.
+1. You need two resources: the image, and the container that uses it. The container's `image` is a reference, not a text.
+2. The types are `docker_image` and `docker_container`. `ports` and `upload` are blocks inside the container: no equals sign, only braces. If port 8088 is taken, find the other program with `lsof -i :8088`.
 3. ```hcl
    resource "docker_container" "docs" {
      name  = "tf-docs"
@@ -1382,7 +1398,7 @@ locals {
    }
    ```
 
-   The image needs `name = "nginx:1.29-alpine"` and `keep_locally = true`.
+   The image is `resource "docker_image" "nginx"` with `name = "nginx:1.29-alpine"` and `keep_locally = true`.
 
 #### `warehouse_volume` (exercise): Keep the data when the container goes
 
@@ -1444,12 +1460,14 @@ resource "docker_container" "warehouse" {
 **Hints.**
 
 1. The volume is a resource of its own. The container only says where to mount it.
-2. The `volumes` block goes inside the container and refers to `docker_volume.data.name`. Load the data after the apply, and replace the container after the load.
+2. Add a `docker_volume`, and a `volumes` block inside the container that refers to the volume's name. Load the data after the apply, and replace the container after the load.
 3. ```hcl
    resource "docker_volume" "data" {
      name = "tf-warehouse-data"
    }
    ```
+
+   Inside the container:
 
    ```hcl
      volumes {
@@ -1458,7 +1476,7 @@ resource "docker_container" "warehouse" {
      }
    ```
 
-   Then steps 3 to 6, in that order.
+   Then do steps 3 to 6 of the task, in that order.
 
 #### `load_on_a_network` (exercise): Two containers on one network
 
@@ -1528,8 +1546,8 @@ resource "docker_container" "loader" {
 
 **Hints.**
 
-1. On a shared network, a container's name is also its host name.
-2. Three edits: the network resource, the same `networks_advanced` block in both containers, and one reference in the `command` list. The reference has no quotes, although the words around it have them.
+1. On a shared network, a container's name is also its host name. The loader has a made-up host name in its `command`.
+2. There are three edits: a `docker_network` resource, the same `networks_advanced` block in both containers, and one reference in the `command` list. The reference has no quotes, although the words around it have them.
 3. ```hcl
    resource "docker_network" "data" {
      name = "tf-net"
@@ -1574,7 +1592,7 @@ resource "docker_container" "loader" {
 #
 # This is the production warehouse. A tired person can still delete its data with one command.
 # 1. Add a lifecycle block with prevent_destroy = true to docker_volume.data.
-# 2. The security team changes the container's label "reviewed_by" by hand.
+# 2. The security team owns the container's label "reviewed_by" and changes its value.
 #    Terraform must leave that alone: add a lifecycle block to the container with
 #      ignore_changes = [labels]
 # 3. terraform init, terraform apply
@@ -1630,8 +1648,8 @@ variable "reviewed_by" {
 
 **Hints.**
 
-1. Both rules go in a `lifecycle` block, each inside its own resource.
-2. `prevent_destroy` belongs to the thing that holds the data. `ignore_changes` takes a list of argument names, without quotes.
+1. Both rules go in a `lifecycle` block, each inside its own resource. Decide which resource holds the data.
+2. `prevent_destroy` belongs to the thing that holds the data. `ignore_changes` belongs to the container and takes a list of argument names, without quotes.
 3. In the volume:
 
    ```hcl
@@ -1647,6 +1665,8 @@ variable "reviewed_by" {
        ignore_changes = [labels]
      }
    ```
+
+   Then run `terraform init` and `terraform apply`.
 
 **Quiz topics, Stage 4** (`quiz/stage4.yaml`):
 
@@ -1675,7 +1695,7 @@ Needs: Terraform.
 4. Run `terraform init` again after you add a module.
 5. Addresses: `module.bookings.local_file.readme`. A relative file path is still relative to the folder where you run Terraform; `path.module` is the module's own folder.
 6. The child module names the provider only when it needs another source or version. Here the root pins them.
-7. Write one when you copy the same three resources for the second time. One module for one resource is only extra work.
+7. `join("", list)` glues a list of texts into one text; `write_a_module` needs it. Write one when you copy the same three resources for the second time. One module for one resource is only extra work.
 8. Modules from the registry: pin the version. Move existing resources in with moved blocks.
 
 **Drawing.** A small machine named dataset: slots name, owner, layer on the left, a path out on the right. The root module uses the machine twice.
@@ -1712,9 +1732,9 @@ Needs: Terraform.
 
 **Hints.**
 
-1. A module call looks like a resource with one label. It always needs `source`.
+1. A module call looks like a resource with one label. It always needs `source`. Read the `variable` and `output` blocks in `modules/dataset/main.tf`.
 2. The arguments have the names of the module's variables. `layer` has a default, so the first call leaves it out. An output of a module is `module.NAME.OUTPUT`.
-3. ```hcl
+3. ```
    module "bookings" {
      source = "./modules/dataset"
      name   = "bookings"
@@ -1726,7 +1746,7 @@ Needs: Terraform.
    }
    ```
 
-   The second module has `owner = "Tuan"` and `layer = "gold"`. Run `terraform init` again.
+   Write the second module, `daily_revenue`, the same way, with `owner = "Tuan"` and `layer = "gold"`. Then run `terraform init` again and `terraform apply`.
 
 #### `write_a_module` (exercise): Write your own module
 
@@ -1735,7 +1755,7 @@ Needs: Terraform.
 **Edit** `playground/write_a_module/modules/table_doc/main.tf`:
 
 ````hcl
-# Write the variables, the resource and the output here.
+# The steps are in ../../main.tf. Write the variables, the resource and the output here.
 ````
 
 **Given.** `main.tf`.
@@ -1748,9 +1768,11 @@ Needs: Terraform.
 
 **Hints.**
 
-1. Read the call in the outer main.tf. It tells you the names of the variables and of the output.
+1. Read the `module "docs"` block and the `output "files"` block in the outer `main.tf`. They tell you the names of the variables and of the output.
 2. Build the text in two steps: a title line, and one line for each column. `[for c in var.columns : "- ${c}\n"]` gives a list, and `join("", list)` makes one text.
-3. ```hcl
+3. `join` accepts more than one list and glues them all, so the title can be a list with one element.
+
+   ```
    resource "local_file" "doc" {
      filename = "docs/${var.table}.md"
      content  = join("", ["# ${var.table}\n"], [for c in var.columns : "- ${c}\n"])
@@ -1761,7 +1783,7 @@ Needs: Terraform.
    }
    ```
 
-   Add `variable "table"` with type string and `variable "columns"` with type list(string).
+   Add `variable "table"` with type `string` and `variable "columns"` with type `list(string)`. All of this goes in `modules/table_doc/main.tf`.
 
 #### `move_into_a_module` (exercise): Move resources into a module
 
@@ -1805,9 +1827,9 @@ output "bucket_name" {
 
 **Hints.**
 
-1. You know the `moved` block from Stage 2. Only the new address is different.
+1. You know the `moved` block from Stage 2. Only the new address is different. Run `terraform state list` to see the old addresses.
 2. The new addresses are `module.lake.random_pet.name` and `module.lake.local_file.readme`. If the plan wants to create something, one of the two blocks is missing.
-3. ```hcl
+3. ```
    module "lake" {
      source  = "./modules/lake"
      company = "homestay"
@@ -1824,7 +1846,7 @@ output "bucket_name" {
    }
    ```
 
-   The output is `module.lake.bucket_name`.
+   Delete both `resource` blocks. The output value is `module.lake.bucket_name`. Run `terraform init`, then `terraform plan`.
 
 **Quiz topics, Stage 5** (`quiz/stage5.yaml`):
 
@@ -1855,7 +1877,7 @@ Needs: Terraform, Docker and LocalStack.
 
 **Drawing.** Terraform with two arrows: a solid one to a container "LocalStack :4566", a crossed-out one to a cloud "real AWS".
 
-**Worked example.** The data source aws_caller_identity against LocalStack: account 000000000000.
+**Worked example.** The data source aws_caller_identity against LocalStack, with an output of its `.arn` (not `.account_id`, which is the next exercise).
 
 #### `start_localstack` (exercise): Start a pretend AWS
 
@@ -2167,9 +2189,11 @@ data "aws_iam_policy_document" "analysts" {
 
 **Hints.**
 
-1. Two statements, because the two actions work on different things: the bucket, and the objects in it.
-2. `actions` and `resources` are lists. The bucket is `local.bucket_arn`. The objects are that text with `/gold/*` behind it.
-3. ```hcl
+1. There are two different rights: seeing the file names, and reading a file. Look at the lesson's table of ARNs. Which one names the bucket, and which one names the files in it?
+2. Write two `statement` blocks. `actions` and `resources` are both lists. The bucket is `local.bucket_arn`. The gold files are that text with `/gold/*` behind it. Then add an `aws_iam_policy` that takes `data.aws_iam_policy_document.analysts.json`.
+3. Inside the `data` block:
+
+   ```hcl
      statement {
        actions   = ["s3:ListBucket"]
        resources = [local.bucket_arn]
@@ -2181,12 +2205,16 @@ data "aws_iam_policy_document" "analysts" {
      }
    ```
 
+   Below it:
+
    ```hcl
    resource "aws_iam_policy" "analysts" {
      name   = "homestay-gold-read"
      policy = data.aws_iam_policy_document.analysts.json
    }
    ```
+
+   Then `terraform init` and `terraform apply`.
 
 #### `role_for_the_pipeline` (exercise): A role for the pipeline
 
@@ -2233,9 +2261,11 @@ data "aws_iam_policy_document" "trust" {
 
 **Hints.**
 
-1. Three pieces: who may take the role (trust), the role, and the line that hangs the policy on it (attachment).
-2. The `principals` block goes inside the `statement` block. The attachment needs the role's `name` and the policy's `arn`.
-3. ```hcl
+1. You need three pieces: a trust document that says who may take the role, the role, and a line that hangs the ready policy on the role. The lesson's worked example has all three for another service.
+2. The `principals` block goes inside the `statement` block of the trust document. The role takes `assume_role_policy`. `aws_iam_role_policy_attachment` needs the role's `name` and the policy's `arn`. Use references, not typed text.
+3. Inside the `trust` document:
+
+   ```hcl
      statement {
        actions = ["sts:AssumeRole"]
 
@@ -2245,6 +2275,8 @@ data "aws_iam_policy_document" "trust" {
        }
      }
    ```
+
+   Below it:
 
    ```hcl
    resource "aws_iam_role" "pipeline" {
@@ -2257,6 +2289,8 @@ data "aws_iam_policy_document" "trust" {
      policy_arn = aws_iam_policy.write_silver.arn
    }
    ```
+
+   Then `terraform init` and `terraform apply`.
 
 #### `tighten_a_policy` (exercise): Tighten a policy
 
@@ -2300,9 +2334,11 @@ resource "aws_iam_policy" "loader" {
 
 **Hints.**
 
-1. Write down the job first: list, read, write. Each verb is one action on one place.
-2. Three statements. If two actions share one statement, each of them works on every resource of that statement: reading silver would then be allowed too.
-3. ```hcl
+1. Write the job down first, in plain words: what does the loader do, and where? Each of those is one action on one place. Nothing else belongs in the policy.
+2. Use three `statement` blocks. If two actions share a statement, each of them works on every resource of that statement: reading `silver/` or writing `bronze/` would then be allowed too. Listing needs the bucket ARN. Reading and writing need object ARNs.
+3. Replace the old statement with these:
+
+   ```hcl
      statement {
        actions   = ["s3:ListBucket"]
        resources = [local.bucket_arn]
@@ -2318,6 +2354,8 @@ resource "aws_iam_policy" "loader" {
        resources = ["${local.bucket_arn}/silver/*"]
      }
    ```
+
+   Then `terraform init` and `terraform apply`.
 
 **Quiz topics, Stage 7** (`quiz/stage7.yaml`):
 
@@ -2342,7 +2380,7 @@ Needs: Terraform, Docker and LocalStack.
 1. Two people, two laptops, two state files: the second apply knows nothing of the first.
 2. A backend is where the state lives. The default is local; here it is an S3 bucket.
 3. The `backend "s3"` block cannot use variables. Local or secret parts go in a file: `terraform init -backend-config=FILE`.
-4. `use_lockfile = true`: during a change there is a .tflock object. A second person gets "Error acquiring the state lock" with the name of the first.
+4. `use_lockfile = true`: while `plan` or `apply` runs there is a .tflock object. A second person gets "Error acquiring the state lock" with the name of the first.
 5. Older guides use a DynamoDB table for the lock. use_lockfile needs Terraform 1.11 or newer to be a stable feature.
 6. `terraform force-unlock ID`: only when you are sure that nobody is working.
 7. The bucket for the state comes first and is made outside this configuration. Turn on versioning for it.
@@ -2391,9 +2429,9 @@ resource "random_pet" "lake" {
 
 **Hints.**
 
-1. The `backend` block goes inside a `terraform` block. main.tf may have its own `terraform` block next to the one in providers.tf.
-2. Make the bucket first. The backend block has four arguments; everything that belongs to LocalStack is already in localstack.hcl. If init asks about -migrate-state or -reconfigure, choose `-migrate-state`: it keeps the state.
-3. ```hcl
+1. Read the four steps at the top of `main.tf` in order. A backend is set inside a `terraform` block. `main.tf` may have its own `terraform` block next to the one in `providers.tf`. The lesson page shows the shape.
+2. Make the bucket first. Then write a `backend "s3"` block with the four arguments from step 2. Everything that belongs to LocalStack is already in `localstack.hcl`, so pass that file to `terraform init` with `-backend-config`. Answer `yes` when it asks to copy the state. If it asks you to choose between `-migrate-state` and `-reconfigure`, choose `-migrate-state`: it keeps the state.
+3. ```
    terraform {
      backend "s3" {
        bucket       = "homestay-tfstate"
@@ -2409,6 +2447,8 @@ resource "random_pet" "lake" {
    terraform init -backend-config=localstack.hcl
    ```
 
+   Type `yes` at the question.
+
 #### `import_and_drift` (lesson): When reality and code disagree
 
 **Goal.** Bring an existing thing under Terraform, and decide what to do with a change made by hand.
@@ -2420,7 +2460,7 @@ resource "random_pet" "lake" {
 3. `terraform plan -generate-config-out=FILE` can write the resource for you. Its result needs editing: for a bucket on this setup it writes arguments that Terraform then refuses. Here you write it by hand.
 4. Drift: somebody changed the real thing. `terraform plan -refresh-only` shows only that.
 5. Then a decision. Wrong change: apply, and the code wins. Right change: write it into the code.
-6. `terraform apply -refresh-only` writes the new facts into the state and changes nothing real.
+6. `terraform apply -refresh-only` writes the new facts into the state and changes nothing real. After you edit the code to match drift, the plan says `No changes`, but the state stays old until this command.
 7. Find drift early: run a plan every day in CI. `terraform plan -detailed-exitcode` ends with 2 when there is something to change.
 
 **Drawing.** A road that splits after "plan shows drift": left "the code is right: apply", right "reality is right: edit the code". Both ends say "No changes".
@@ -2459,9 +2499,9 @@ resource "random_pet" "lake" {
 
 **Hints.**
 
-1. Import needs two blocks: one that says which real thing, and one that describes it.
-2. The first plan shows two tags with a minus sign. A minus means that your code does not have them. Write them into the resource.
-3. ```hcl
+1. Import needs two blocks: one that says which real thing, and one that describes it. Run `bash make_bucket.sh` before anything else, or there is nothing to import. Then read the last line of the plan.
+2. Write an `import` block with `to` and `id`, and a `resource "aws_s3_bucket" "exports"` block. The first plan shows two tags with a minus sign. A minus means that your code does not have them. Add a `tags` map to the resource, then plan again until it says `0 to change`.
+3. ```
    import {
      to = aws_s3_bucket.exports
      id = "homestay-legacy-exports"
@@ -2476,6 +2516,8 @@ resource "random_pet" "lake" {
      }
    }
    ```
+
+   Then run `terraform apply`.
 
 #### `undo_the_drift` (exercise): Find a change made by hand, and undo it
 
@@ -2523,15 +2565,23 @@ resource "aws_s3_bucket_versioning" "lake" {
 
 **Hints.**
 
-1. A change by hand shows up as an old value, an arrow and a new value. In a refresh-only plan, the new value is on the right.
-2. Look for the lines that start with `~`: one in the `tags` of the bucket and one in `versioning_configuration`. After you have the answers, one normal apply repairs both.
+1. Do the steps in order: apply first, then `bash drift.sh`. A change by hand shows up as an old value, an arrow and a new value. In a refresh-only plan, the new value is on the right.
+2. Run `terraform plan -refresh-only` and look for the lines that start with `~`: one in the `tags` of the bucket and one in `versioning_configuration`. Write the two new values into `answers.txt`. Then one normal command repairs both. You do not edit `main.tf`.
 3. ```bash
+   terraform init
    terraform apply
    bash drift.sh
    terraform plan -refresh-only
    ```
 
-   The owner is now `contractor-7` and versioning is `Suspended`. Write both into answers.txt and run `terraform apply`.
+   In `answers.txt`:
+
+   ```
+   owner_now = contractor-7
+   versioning_now = Suspended
+   ```
+
+   Then run `terraform apply` again, so that the real bucket matches the code.
 
 #### `keep_the_change` (exercise): Keep a change made by hand
 
@@ -2570,16 +2620,16 @@ resource "aws_s3_bucket" "lake" {
 
 **Hints.**
 
-1. Read the plan backwards: what Terraform wants to remove is what your code does not have yet.
-2. Copy the name and the value of the tag from the line with the minus sign into the `tags` map. If you removed the tag by mistake, run `bash finance.sh` again.
-3. ```hcl
+1. Read the plan backwards: what Terraform wants to remove is what your code does not have yet. Do not apply that plan.
+2. Copy the name and the value of the tag from the line with the minus sign into the `tags` map in `main.tf`. Plan again until it says `No changes`, then run `terraform apply -refresh-only`. If you removed the tag by mistake, run `bash finance.sh` again.
+3. ```
      tags = {
        team        = "data"
        cost_center = "FIN-42"
      }
    ```
 
-   `terraform plan` now says "No changes". Finish with `terraform apply -refresh-only`.
+   `terraform plan` now says `No changes`. Finish with `terraform apply -refresh-only` and type `yes`.
 
 **Quiz topics, Stage 8** (`quiz/stage8.yaml`):
 
@@ -2605,7 +2655,7 @@ Needs: Terraform; Docker and LocalStack for the final exercise.
 1. A branch, a pull request, a plan in the pull request, a review, an apply.
 2. In CI: `terraform fmt -check`, `terraform validate`, `terraform test`, `terraform plan -out`.
 3. A saved plan is exactly what was reviewed. It asks no question, and it is refused as stale when the state has changed.
-4. A plan file can hold secrets. Keep it as short as a password.
+4. A plan file can hold secrets. Treat it like a password.
 5. Reviewing: start at the destroy and replace lines.
 6. `terraform test`: run blocks, `command = plan`, `assert`, `expect_failures`. With command = plan nothing is built.
 7. Dev and prod: the same code, separate state. A folder or a backend key for each. Workspaces share one configuration and one backend, which makes it easy to change the wrong one.
@@ -2691,7 +2741,7 @@ resource "local_file" "release" {
 **Hints.**
 
 1. A `run` block has a name in quotes. Inside are `command`, a `variables` block, and what you expect.
-2. The first run compares with `==` in an `assert` block, which needs a condition and an error_message. The second run has no assert: `expect_failures` is a list with the variable's address, without quotes.
+2. The first run compares with `==` in an `assert` block, which needs a `condition` and an `error_message`. The second run has no assert: `expect_failures` is a list with the variable's address, without quotes.
 3. ```hcl
    run "names_the_dev_bucket" {
      command = plan
@@ -2748,7 +2798,7 @@ resource "local_file" "release" {
 
 **Hints.**
 
-1. You have written every part before. Look at your own files in playground/: secure_the_bucket, upload_the_data, read_only_policy, role_for_the_pipeline and validate_a_variable.
+1. You have written every part before. Look at your own files in `playground/`: `secure_the_bucket`, `upload_the_data`, `read_only_policy`, `role_for_the_pipeline` and `validate_a_variable`.
 2. Start with the variable and a local value `name = "homestay-final-${var.environment}"`. Then work from top to bottom and run `terraform plan` after each part. Use `aws_s3_bucket.lake.arn` in the policy instead of a typed-in arn.
 3. The parts that people miss:
 
@@ -2769,9 +2819,9 @@ resource "local_file" "release" {
 1. What you can do now, in five lines.
 2. Before you use a real cloud account: a budget alert, a separate account, `terraform destroy` at the end of the day, no keys in code.
 3. Not covered: provisioners, dynamic blocks, workspaces, writing providers, HCP Terraform, ephemeral values and write-only arguments (these keep secrets out of the state).
-4. Terraform for data tools: Snowflake, Databricks and BigQuery have providers too. The same plan, apply and state.
-5. Clean up: `terraform-learn reset` removes the course's containers; `.providers/` holds 850 MB you may delete.
-6. Next: the CI/CD course puts these commands in a pipeline; the capstone puts all courses together.
+4. Terraform for data tools: Snowflake and Databricks have providers too, and BigQuery uses `hashicorp/google`. The same plan, apply and state.
+5. Clean up: `terraform-learn reset` removes the course's containers and stops LocalStack. It also deletes progress and the work in `playground/`. `.providers/` holds 850 MB you may delete.
+6. Next: the CI/CD course teaches pipelines (it does not use Terraform); the capstone puts all courses together.
 
 **Drawing.** A map: terminal, git, SQL, Python, Docker, the tool courses with Terraform marked "you are here", capstone.
 

@@ -2,7 +2,7 @@
 #
 # This is the production warehouse. A tired person can still delete its data with one command.
 # 1. Add a lifecycle block with prevent_destroy = true to docker_volume.data.
-# 2. The security team changes the container's label "reviewed_by" by hand.
+# 2. The security team owns the container's label "reviewed_by" and changes its value.
 #    Terraform must leave that alone: add a lifecycle block to the container with
 #      ignore_changes = [labels]
 # 3. terraform init, terraform apply
