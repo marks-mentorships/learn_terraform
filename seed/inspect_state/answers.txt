@@ -1,0 +1,16 @@
+# Exercise: Look inside the state
+#
+# An built the resources in main.tf last month. The state file in this folder remembers them.
+# 1. terraform init
+# 2. terraform state list
+# 3. terraform state show random_pet.lake       (and the same for the others)
+# Do not run apply. Write each answer after the = sign.
+
+# How many resources does the state hold? Count every line of `terraform state list`.
+resources =
+
+# The id of random_pet.lake
+lake_id =
+
+# The port that random_integer.warehouse_port picked
+port =

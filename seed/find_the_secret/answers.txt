@@ -1,0 +1,2 @@
+# The password, as you found it in terraform.tfstate, without quotes
+password =

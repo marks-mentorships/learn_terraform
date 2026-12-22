@@ -1,0 +1,17 @@
+# The analysts edit this file. They do not need to know Terraform.
+- name: bookings
+  layer: silver
+  columns: [id, user_id, listing_id, created_at]
+  enabled: true
+- name: listings
+  layer: silver
+  columns: [id, host_id, city]
+  enabled: true
+- name: daily_revenue
+  layer: gold
+  columns: [day, revenue]
+  enabled: true
+- name: old_payments
+  layer: bronze
+  columns: [id]
+  enabled: false

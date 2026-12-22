@@ -1,0 +1,165 @@
+aws_s3_object.old_export: Refreshing state... [id=homestay-logs/exports/2019.csv]
+aws_iam_policy.read: Refreshing state... [id=arn:aws:iam::000000000000:policy/homestay-read]
+aws_s3_bucket.lake: Refreshing state... [id=homestay-lake]
+aws_s3_bucket.logs: Refreshing state... [id=homestay-logs]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+  - destroy
+-/+ destroy and then create replacement
+
+Terraform will perform the following actions:
+
+  # aws_s3_bucket.lake must be replaced
+-/+ resource "aws_s3_bucket" "lake" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      ~ arn                         = "arn:aws:s3:::homestay-lake" -> (known after apply)
+      ~ bucket                      = "homestay-lake" -> "homestay-data-lake" # forces replacement
+      ~ bucket_domain_name          = "homestay-lake.s3.amazonaws.com" -> (known after apply)
+      ~ bucket_namespace            = "global" -> (known after apply)
+      + bucket_prefix               = (known after apply)
+      ~ bucket_region               = "us-east-1" -> (known after apply)
+      ~ bucket_regional_domain_name = "homestay-lake.s3.us-east-1.amazonaws.com" -> (known after apply)
+      ~ hosted_zone_id              = "Z3AQBSTGFYJSTF" -> (known after apply)
+      ~ id                          = "homestay-lake" -> (known after apply)
+      ~ object_lock_enabled         = false -> (known after apply)
+      + policy                      = (known after apply)
+      ~ request_payer               = "BucketOwner" -> (known after apply)
+        tags                        = {
+            "team" = "data"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+        # (3 unchanged attributes hidden)
+
+      ~ cors_rule (known after apply)
+
+      ~ grant (known after apply)
+      - grant {
+          - id          = "75aa57f09aa0c8caeab4f8c24e99d10f8e7faeebf76c078efc7c6caea54ba06a" -> null
+          - permissions = [
+              - "FULL_CONTROL",
+            ] -> null
+          - type        = "CanonicalUser" -> null
+            # (1 unchanged attribute hidden)
+        }
+
+      ~ lifecycle_rule (known after apply)
+
+      ~ logging (known after apply)
+
+      ~ object_lock_configuration (known after apply)
+
+      ~ replication_configuration (known after apply)
+
+      ~ server_side_encryption_configuration (known after apply)
+      - server_side_encryption_configuration {
+          - rule {
+              - bucket_key_enabled = false -> null
+
+              - apply_server_side_encryption_by_default {
+                  - sse_algorithm     = "AES256" -> null
+                    # (1 unchanged attribute hidden)
+                }
+            }
+        }
+
+      ~ versioning (known after apply)
+      - versioning {
+          - enabled    = false -> null
+          - mfa_delete = false -> null
+        }
+
+      ~ website (known after apply)
+    }
+
+  # aws_s3_bucket.logs will be updated in-place
+  ~ resource "aws_s3_bucket" "logs" {
+        id                          = "homestay-logs"
+      ~ tags                        = {
+          ~ "team" = "ops" -> "data"
+        }
+      ~ tags_all                    = {
+          ~ "team" = "ops" -> "data"
+        }
+        # (14 unchanged attributes hidden)
+
+        # (3 unchanged blocks hidden)
+    }
+
+  # aws_s3_bucket.reports will be created
+  + resource "aws_s3_bucket" "reports" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = "homestay-reports"
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = (known after apply)
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = false
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "us-east-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = (known after apply)
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # aws_s3_object.old_export will be destroyed
+  # (because aws_s3_object.old_export is not in configuration)
+  - resource "aws_s3_object" "old_export" {
+      - arn                                   = "arn:aws:s3:::homestay-logs/exports/2019.csv" -> null
+      - bucket                                = "homestay-logs" -> null
+      - bucket_key_enabled                    = false -> null
+      - content                               = <<-EOT
+            id
+            1
+        EOT -> null
+      - content_type                          = "application/octet-stream" -> null
+      - etag                                  = "bc9280dfc1d4e67233f138f5bbbf0951" -> null
+      - force_destroy                         = false -> null
+      - id                                    = "homestay-logs/exports/2019.csv" -> null
+      - key                                   = "exports/2019.csv" -> null
+      - metadata                              = {} -> null
+      - object_lock_event_hold_duration_days  = 0 -> null
+      - object_lock_event_hold_duration_years = 0 -> null
+      - region                                = "us-east-1" -> null
+      - server_side_encryption                = "AES256" -> null
+      - storage_class                         = "STANDARD" -> null
+      - tags                                  = {} -> null
+      - tags_all                              = {} -> null
+        # (15 unchanged attributes hidden)
+    }
+
+Plan: 2 to add, 1 to change, 2 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.

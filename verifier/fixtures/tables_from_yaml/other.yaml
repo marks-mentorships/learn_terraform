@@ -1,0 +1,8 @@
+- name: hosts
+  layer: bronze
+  columns: [id, name]
+  enabled: true
+- name: refunds
+  layer: silver
+  columns: [id]
+  enabled: false

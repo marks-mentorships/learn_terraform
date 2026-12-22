@@ -1,0 +1,670 @@
+# curriculum.yaml: every lesson and exercise in the terraform-learn course.
+#
+# Item format, the check rules and how to add an item: see CLAUDE.md.
+# Goals, task texts, scaffolds, solutions and hints for every item: see SPEC.md.
+# `exercise:` is the file the learner edits. It lives in playground/<id>/, which the engine
+# copies from seed/<id>/. There is no `original:`: `x` rebuilds the whole folder.
+
+# What the learner's computer needs. `terraform-learn doctor` checks it.
+# Docker is first used in Stage 4. Terraform must be 1.11 or newer: every providers.tf says so.
+requires:
+  python: "3.11"
+  uv: true
+  docker: true
+  ports: [4566, 5544, 8088]
+  commands: [git, terraform]
+
+stages:
+  - id: stage_0_setup
+    title: "Stage 0 — Setup"
+    items:
+      - id: what_is_iac
+        title: "What is infrastructure as code?"
+        type: lesson
+        file: lessons/stage0/what_is_iac.html
+
+      - id: install_tools
+        title: "Install the tools"
+        type: lesson
+        file: lessons/stage0/install_tools.html
+
+      - id: download_providers
+        title: "Download the providers"
+        type: exercise
+        lesson:   lessons/stage0/install_tools.html
+        exercise: playground/download_providers/main.tf
+        hints:    hints/stage0/download_providers.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "providers", name: "four providers, the right versions", versions: {"hashicorp/local": "2.9.1", "hashicorp/random": "3.9.1", "kreuzwerker/docker": "4.7.0", "hashicorp/aws": "6.75.0"}}
+            - {type: "file", name: "the providers are in the shared cache", path: "../../.providers/registry.terraform.io/hashicorp/aws/6.75.0", kind: "dir", message: "The cache is empty. In your second tab, run `source ~/learn_terraform/env.sh`, delete the folder .terraform here, and run `terraform init` again."}
+            - {type: "fmt", name: "formatted with terraform fmt"}
+
+      - id: hcl_syntax
+        title: "Reading and writing HCL"
+        type: lesson
+        file: lessons/stage0/hcl_syntax.html
+
+      - id: fix_the_hcl
+        title: "Fix the HCL"
+        type: exercise
+        lesson:   lessons/stage0/hcl_syntax.html
+        exercise: playground/fix_the_hcl/main.tf
+        hints:    hints/stage0/fix_the_hcl.md
+        verifier: terraform
+        quiz:     quiz/stage0.yaml
+        terraform_checks:
+          rules:
+            - {type: "validate", name: "the configuration is valid"}
+            - {type: "fmt", name: "formatted with terraform fmt"}
+            - {type: "plan_with", name: "the plan makes the same file", resources: {"local_file.readme": {"filename": "lake/README.md", "content": "# Homestay data lake\nOwner: data-team\n"}}}
+
+  - id: stage_1_first_resources
+    title: "Stage 1 — Plan, apply, destroy"
+    items:
+      - id: plan_and_apply
+        title: "Write, plan, apply"
+        type: lesson
+        file: lessons/stage1/plan_and_apply.html
+
+      - id: first_file
+        title: "Your first resource"
+        type: exercise
+        lesson:   lessons/stage1/plan_and_apply.html
+        exercise: playground/first_file/main.tf
+        hints:    hints/stage1/first_file.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "state_resource", name: "local_file.readme", address: "local_file.readme", values: {"filename": "lake/README.md", "content": "Homestay data lake\n"}}
+            - {type: "file", name: "the file is on disk", path: "lake/README.md", text: "Homestay data lake\n"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: change_a_file
+        title: "Change a resource"
+        type: exercise
+        lesson:   lessons/stage1/plan_and_apply.html
+        exercise: playground/change_a_file/main.tf
+        hints:    hints/stage1/change_a_file.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "previous_state", name: "version 1 was applied first", address: "local_file.schema", values: {"content": {"json": [{"name": "id", "type": "INTEGER"}, {"name": "created_at", "type": "TIMESTAMP"}]}}, message: "Press x, apply version 1, then edit and apply again."}
+            - {type: "state_resource", name: "version 2 is applied", address: "local_file.schema", values: {"content": {"json": [{"name": "id", "type": "INTEGER"}, {"name": "created_at", "type": "TIMESTAMP"}, {"name": "nights", "type": "INTEGER"}]}}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: read_a_plan
+        title: "Read a plan before you say yes"
+        type: exercise
+        lesson:   lessons/stage1/plan_and_apply.html
+        exercise: playground/read_a_plan/answers.txt
+        hints:    hints/stage1/read_a_plan.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "answer", name: "answer: changed_in_place", key: "changed_in_place", equals: 1}
+            - {type: "answer", name: "answer: destroyed_for_good", key: "destroyed_for_good", equals: "aws_s3_object.old_export"}
+            - {type: "answer", name: "answer: replaced_bucket", key: "replaced_bucket", equals: "aws_s3_bucket.lake"}
+            - {type: "answer", name: "answer: forced_by", key: "forced_by", equals: "bucket"}
+            - {type: "answer", name: "answer: safe_to_apply", key: "safe_to_apply", equals: "no"}
+
+      - id: dependencies
+        title: "How Terraform finds the order"
+        type: lesson
+        file: lessons/stage1/dependencies.html
+
+      - id: reference_resources
+        title: "Connect two resources"
+        type: exercise
+        lesson:   lessons/stage1/dependencies.html
+        exercise: playground/reference_resources/main.tf
+        hints:    hints/stage1/reference_resources.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "config_refers", name: "local_file.manifest content uses local_file.bookings.filename", address: "local_file.manifest", argument: "content", to: "local_file.bookings.filename"}
+            - {type: "config_refers", name: "local_file.manifest content uses local_file.bookings.content_sha256", address: "local_file.manifest", argument: "content", to: "local_file.bookings.content_sha256"}
+            - {type: "state_resource", name: "the manifest is applied", address: "local_file.manifest", values: {"content": {"json": {"file": "lake/bookings.csv", "sha256": "f9c0cd7435e12e700a7466fe68da1db8c851568b522cace9823bc7131aef17bb"}}}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: destroy_it
+        title: "Clean up"
+        type: exercise
+        lesson:   lessons/stage1/dependencies.html
+        exercise: playground/destroy_it/main.tf
+        hints:    hints/stage1/destroy_it.md
+        verifier: terraform
+        quiz:     quiz/stage1.yaml
+        terraform_checks:
+          rules:
+            - {type: "destroyed", name: "created, then destroyed by Terraform", had: ["local_file.sample", "local_file.notes"]}
+            - {type: "file", name: "scratch/sample.csv is gone", path: "scratch/sample.csv", absent: true}
+
+  - id: stage_2_state
+    title: "Stage 2 — State"
+    items:
+      - id: what_is_state
+        title: "What the state is for"
+        type: lesson
+        file: lessons/stage2/what_is_state.html
+
+      - id: inspect_state
+        title: "Look inside the state"
+        type: exercise
+        lesson:   lessons/stage2/what_is_state.html
+        exercise: playground/inspect_state/answers.txt
+        hints:    hints/stage2/inspect_state.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "answer", name: "answer: resources", key: "resources", equals: 5}
+            - {type: "answer", name: "answer: lake_id", key: "lake_id", equals: "homestay-up-bream"}
+            - {type: "answer", name: "answer: port", key: "port", equals: 5519}
+
+      - id: find_the_secret
+        title: "Find the secret"
+        type: exercise
+        lesson:   lessons/stage2/what_is_state.html
+        exercise: playground/find_the_secret/main.tf
+        hints:    hints/stage2/find_the_secret.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "output", name: "the output is sensitive", output: "warehouse_password", sensitive: true}
+            - {type: "answer", name: "answer: password", key: "password", from_state: "random_password.warehouse:result"}
+
+      - id: refactoring
+        title: "Change the code, keep the resource"
+        type: lesson
+        file: lessons/stage2/refactoring.html
+
+      - id: rename_with_moved
+        title: "Rename without rebuilding"
+        type: exercise
+        lesson:   lessons/stage2/refactoring.html
+        exercise: playground/rename_with_moved/main.tf
+        hints:    hints/stage2/rename_with_moved.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "state_resource", name: "same bucket name, new address", address: "random_pet.lake_name", values: {"id": "homestay-lake-pretty-liger"}}
+            - {type: "state_resource", name: "the old address is gone", address: "random_pet.bucket", absent: true}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: forget_with_removed
+        title: "Stop managing a file, but keep it"
+        type: exercise
+        lesson:   lessons/stage2/refactoring.html
+        exercise: playground/forget_with_removed/main.tf
+        hints:    hints/stage2/forget_with_removed.md
+        verifier: terraform
+        quiz:     quiz/stage2.yaml
+        terraform_checks:
+          rules:
+            - {type: "state_resource", name: "Terraform forgot the file", address: "local_file.campaigns", absent: true}
+            - {type: "file", name: "the file is still there", path: "lake/campaigns.csv", text: "campaign,clicks\nautumn,120\nwinter,310\n"}
+            - {type: "state_resource", name: "the other file is still managed", address: "local_file.readme"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_3_variables
+    title: "Stage 3 — Variables and loops"
+    items:
+      - id: variables_and_outputs
+        title: "Inputs, locals and outputs"
+        type: lesson
+        file: lessons/stage3/variables_and_outputs.html
+
+      - id: input_variables
+        title: "Replace typed-in values with variables"
+        type: exercise
+        lesson:   lessons/stage3/variables_and_outputs.html
+        exercise: playground/input_variables/main.tf
+        hints:    hints/stage3/input_variables.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "plan_with", name: "works for prod", vars: {"environment": "prod"}, resources: {"local_file.config": {"filename": "lake/prod/config.json", "content": {"json": {"environment": "prod", "retention_days": 30}}}}}
+            - {type: "plan_with", name: "retention_days can be set", vars: {"environment": "dev", "retention_days": 7}, resources: {"local_file.config": {"content": {"json": {"environment": "dev", "retention_days": 7}}}}}
+            - {type: "file", name: "terraform.tfvars sets dev", path: "terraform.tfvars", matches: "^\\s*environment\\s*=\\s*\"dev\""}
+            - {type: "state_resource", name: "dev is applied", address: "local_file.config", values: {"filename": "lake/dev/config.json"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: validate_a_variable
+        title: "Refuse a bad value"
+        type: exercise
+        lesson:   lessons/stage3/variables_and_outputs.html
+        exercise: playground/validate_a_variable/main.tf
+        hints:    hints/stage3/validate_a_variable.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "plan_with", name: "refuses prd", vars: {"environment": "prd"}, error: "Invalid value for variable"}
+            - {type: "plan_with", name: "refuses 0 days", vars: {"retention_days": 0}, error: "Invalid value for variable"}
+            - {type: "plan_with", name: "refuses 366 days", vars: {"retention_days": 366}, error: "Invalid value for variable"}
+            - {type: "plan_with", name: "accepts staging and 365 days", vars: {"environment": "staging", "retention_days": 365}, resources: {"local_file.config": {"filename": "lake/staging/config.json"}}}
+            - {type: "plan_with", name: "accepts prod and 1 day", vars: {"environment": "prod", "retention_days": 1}}
+            - {type: "state_resource", name: "the defaults are applied", address: "local_file.config", values: {"filename": "lake/dev/config.json"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: locals_and_outputs
+        title: "One name, used everywhere"
+        type: exercise
+        lesson:   lessons/stage3/variables_and_outputs.html
+        exercise: playground/locals_and_outputs/main.tf
+        hints:    hints/stage3/locals_and_outputs.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "config_refers", name: "local_file.report filename uses local.prefix", address: "local_file.report", argument: "filename", to: "local.prefix"}
+            - {type: "config_refers", name: "local_file.log filename uses local.prefix", address: "local_file.log", argument: "filename", to: "local.prefix"}
+            - {type: "config_refers", name: "local_file.log content uses local.prefix", address: "local_file.log", argument: "content", to: "local.prefix"}
+            - {type: "output", name: "output prefix", output: "prefix", value: "homestay-dev"}
+            - {type: "output", name: "output report_file", output: "report_file", value: "out/homestay-dev-report.csv"}
+            - {type: "plan_with", name: "outputs follow the variable", vars: {"environment": "prod"}, outputs: {"prefix": "homestay-prod", "report_file": "out/homestay-prod-report.csv"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: for_each
+        title: "for_each: one block, many resources"
+        type: lesson
+        file: lessons/stage3/for_each.html
+
+      - id: one_per_layer
+        title: "One block, many resources"
+        type: exercise
+        lesson:   lessons/stage3/for_each.html
+        exercise: playground/one_per_layer/main.tf
+        hints:    hints/stage3/one_per_layer.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "state_addresses", name: "three files from one block", addresses: ["local_file.layer[\"bronze\"]", "local_file.layer[\"silver\"]", "local_file.layer[\"gold\"]"]}
+            - {type: "state_resource", name: "the gold file is right", address: "local_file.layer[\"gold\"]", values: {"content": "Layer: gold\n", "filename": "lake/gold/README.md"}}
+            - {type: "plan_with", name: "a fourth layer needs no new code", vars: {"layers": ["bronze", "silver", "gold", "sandbox"]}, resources: {"local_file.layer[\"sandbox\"]": {"content": "Layer: sandbox\n", "filename": "lake/sandbox/README.md"}}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: tables_from_yaml
+        title: "Build resources from a YAML file"
+        type: exercise
+        lesson:   lessons/stage3/for_each.html
+        exercise: playground/tables_from_yaml/main.tf
+        hints:    hints/stage3/tables_from_yaml.md
+        verifier: terraform
+        quiz:     quiz/stage3.yaml
+        terraform_checks:
+          rules:
+            - {type: "state_addresses", name: "three enabled tables", addresses: ["local_file.table[\"bookings\"]", "local_file.table[\"listings\"]", "local_file.table[\"daily_revenue\"]"]}
+            - {type: "state_resource", name: "the daily_revenue file is right", address: "local_file.table[\"daily_revenue\"]", values: {"filename": "lake/gold/daily_revenue.json", "content": {"json": {"name": "daily_revenue", "columns": ["day", "revenue"]}}}}
+            - {type: "plan_with", name: "works with another YAML file", vars: {"tables_file": "{fixtures}/other.yaml"}, only: ["local_file.table[\"hosts\"]"], resources: {"local_file.table[\"hosts\"]": {"filename": "lake/bronze/hosts.json"}}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_4_docker
+    title: "Stage 4 — Docker: a local warehouse"
+    items:
+      - id: docker_provider
+        title: "Containers as resources"
+        type: lesson
+        file: lessons/stage4/docker_provider.html
+
+      - id: first_container
+        title: "Run a container with Terraform"
+        type: exercise
+        lesson:   lessons/stage4/docker_provider.html
+        exercise: playground/first_container/main.tf
+        hints:    hints/stage4/first_container.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "config_refers", name: "docker_container.docs image uses docker_image.nginx.image_id", address: "docker_container.docs", argument: "image", to: "docker_image.nginx.image_id"}
+            - {type: "docker_inspect", name: "tf-docs is running", object: "tf-docs", values: {"State.Running": true}}
+            - {type: "http_get", name: "the page answers on port 8088", url: "http://127.0.0.1:8088", expect: "Homestay data catalogue"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: warehouse_volume
+        title: "Keep the data when the container goes"
+        type: exercise
+        lesson:   lessons/stage4/docker_provider.html
+        exercise: playground/warehouse_volume/main.tf
+        hints:    hints/stage4/warehouse_volume.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "config_refers", name: "docker_container.warehouse volumes uses docker_volume.data.name", address: "docker_container.warehouse", argument: "volumes", to: "docker_volume.data.name"}
+            - {type: "docker_exec", name: "the three bookings are there", container: "tf-warehouse", cmd: "psql -U postgres -tAc \"SELECT count(*) FROM bookings\"", expect: "^3$", message: "Load bookings.sql, step 4."}
+            - {type: "previous_state", name: "the container was replaced", address: "docker_container.warehouse", differs: "id", message: "Replace the container with -replace, step 5."}
+            - {type: "docker_inspect", name: "the volume is mounted", object: "tf-warehouse", values: {"Mounts.0.Name": "tf-warehouse-data", "Mounts.0.Destination": "/var/lib/postgresql"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: load_on_a_network
+        title: "Two containers on one network"
+        type: exercise
+        lesson:   lessons/stage4/docker_provider.html
+        exercise: playground/load_on_a_network/main.tf
+        hints:    hints/stage4/load_on_a_network.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "config_refers", name: "docker_container.warehouse networks_advanced uses docker_network.data.name", address: "docker_container.warehouse", argument: "networks_advanced", to: "docker_network.data.name"}
+            - {type: "config_refers", name: "docker_container.loader networks_advanced uses docker_network.data.name", address: "docker_container.loader", argument: "networks_advanced", to: "docker_network.data.name"}
+            - {type: "config_refers", name: "docker_container.loader command uses docker_container.warehouse.name", address: "docker_container.loader", argument: "command", to: "docker_container.warehouse.name"}
+            - {type: "docker_inspect", name: "the loader finished without an error", object: "tf-net-loader", values: {"State.ExitCode": 0, "State.Status": "exited"}}
+            - {type: "docker_exec", name: "100 bookings are loaded", container: "tf-net-warehouse", cmd: "psql -U postgres -tAc \"SELECT count(*) FROM bookings\"", expect: "^100$"}
+
+      - id: lifecycle
+        title: "Lifecycle rules"
+        type: lesson
+        file: lessons/stage4/lifecycle.html
+
+      - id: protect_the_data
+        title: "Make a mistake impossible"
+        type: exercise
+        lesson:   lessons/stage4/lifecycle.html
+        exercise: playground/protect_the_data/main.tf
+        hints:    hints/stage4/protect_the_data.md
+        verifier: terraform
+        quiz:     quiz/stage4.yaml
+        terraform_checks:
+          rules:
+            - {type: "state_resource", name: "the volume exists", address: "docker_volume.data", values: {"name": "tf-prod-data"}}
+            - {type: "plan_with", name: "destroy is refused", destroy: true, error: "Instance cannot be destroyed"}
+            - {type: "plan_with", name: "a changed label is ignored", vars: {"reviewed_by": "security"}, changes: []}
+            - {type: "plan_with", name: "other changes still count", vars: {"password": "other"}, changes: ["docker_container.warehouse"]}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_5_modules
+    title: "Stage 5 — Modules"
+    items:
+      - id: modules
+        title: "Modules: your own building blocks"
+        type: lesson
+        file: lessons/stage5/modules.html
+
+      - id: call_a_module
+        title: "Use a module twice"
+        type: exercise
+        lesson:   lessons/stage5/modules.html
+        exercise: playground/call_a_module/main.tf
+        hints:    hints/stage5/call_a_module.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "state_addresses", name: "two datasets from one module", addresses: ["module.bookings.local_file.readme", "module.daily_revenue.local_file.readme"]}
+            - {type: "output", name: "output paths", output: "paths", value: ["lake/bronze/bookings", "lake/gold/daily_revenue"]}
+            - {type: "state_resource", name: "the owner is passed on", address: "module.daily_revenue.local_file.readme", values: {"content": "daily_revenue: ask Tuan\n"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: write_a_module
+        title: "Write your own module"
+        type: exercise
+        lesson:   lessons/stage5/modules.html
+        exercise: playground/write_a_module/modules/table_doc/main.tf
+        hints:    hints/stage5/write_a_module.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "state_addresses", name: "one doc for each table", addresses: ["module.docs[\"bookings\"].local_file.doc", "module.docs[\"listings\"].local_file.doc"]}
+            - {type: "state_resource", name: "the bookings doc is right", address: "module.docs[\"bookings\"].local_file.doc", values: {"content": "# bookings\n- id\n- user_id\n- listing_id\n", "filename": "docs/bookings.md"}}
+            - {type: "output", name: "output files", output: "files", value: ["docs/bookings.md", "docs/listings.md"]}
+            - {type: "plan_with", name: "works for another table", vars: {"tables": {"hosts": ["id"]}}, resources: {"module.docs[\"hosts\"].local_file.doc": {"content": "# hosts\n- id\n"}}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: move_into_a_module
+        title: "Move resources into a module"
+        type: exercise
+        lesson:   lessons/stage5/modules.html
+        exercise: playground/move_into_a_module/main.tf
+        hints:    hints/stage5/move_into_a_module.md
+        verifier: terraform
+        quiz:     quiz/stage5.yaml
+        terraform_checks:
+          rules:
+            - {type: "state_resource", name: "same bucket name, now in the module", address: "module.lake.random_pet.name", values: {"id": "homestay-lake-tolerant-muskrat"}}
+            - {type: "state_addresses", name: "only the module's resources are left", addresses: ["module.lake.random_pet.name", "module.lake.local_file.readme"]}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_6_data_lake
+    title: "Stage 6 — A data lake on LocalStack"
+    items:
+      - id: localstack
+        title: "A pretend AWS on your computer"
+        type: lesson
+        file: lessons/stage6/localstack.html
+
+      - id: start_localstack
+        title: "Start a pretend AWS"
+        type: exercise
+        lesson:   lessons/stage6/localstack.html
+        exercise: playground/start_localstack/main.tf
+        hints:    hints/stage6/start_localstack.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "docker_inspect", name: "LocalStack 4.14.0 is running", object: "tf-localstack", values: {"State.Running": true, "Config.Image": "localstack/localstack:4.14.0"}}
+            - {type: "output", name: "the account is LocalStack's", output: "account_id", value: "000000000000"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: first_bucket
+        title: "Your first bucket"
+        type: exercise
+        lesson:   lessons/stage6/localstack.html
+        exercise: playground/first_bucket/main.tf
+        hints:    hints/stage6/first_bucket.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "aws", name: "the bucket exists with its tags", args: "s3api get-bucket-tagging --bucket homestay-lake-dev", values: {"TagSet": {"contains": [{"Key": "team", "Value": "data"}, {"Key": "environment", "Value": "dev"}]}}}
+            - {type: "output", name: "output bucket_arn", output: "bucket_arn", value: "arn:aws:s3:::homestay-lake-dev"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: lake_settings
+        title: "Settings and files of a data lake"
+        type: lesson
+        file: lessons/stage6/lake_settings.html
+
+      - id: secure_the_bucket
+        title: "Make the bucket safe"
+        type: exercise
+        lesson:   lessons/stage6/lake_settings.html
+        exercise: playground/secure_the_bucket/main.tf
+        hints:    hints/stage6/secure_the_bucket.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "aws", name: "versioning is on", args: "s3api get-bucket-versioning --bucket homestay-lake-secure", values: {"Status": "Enabled"}}
+            - {type: "aws", name: "public access is blocked", args: "s3api get-public-access-block --bucket homestay-lake-secure", values: {"PublicAccessBlockConfiguration.BlockPublicAcls": true, "PublicAccessBlockConfiguration.IgnorePublicAcls": true, "PublicAccessBlockConfiguration.BlockPublicPolicy": true, "PublicAccessBlockConfiguration.RestrictPublicBuckets": true}}
+            - {type: "config_refers", name: "aws_s3_bucket_versioning.lake bucket uses aws_s3_bucket.lake.id", address: "aws_s3_bucket_versioning.lake", argument: "bucket", to: "aws_s3_bucket.lake.id"}
+            - {type: "config_refers", name: "aws_s3_bucket_public_access_block.lake bucket uses aws_s3_bucket.lake.id", address: "aws_s3_bucket_public_access_block.lake", argument: "bucket", to: "aws_s3_bucket.lake.id"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: upload_the_data
+        title: "Upload a folder of files"
+        type: exercise
+        lesson:   lessons/stage6/lake_settings.html
+        exercise: playground/upload_the_data/main.tf
+        hints:    hints/stage6/upload_the_data.md
+        verifier: terraform
+        quiz:     quiz/stage6.yaml
+        terraform_checks:
+          rules:
+            - {type: "s3_keys", name: "the three CSV files, and only those", bucket: "homestay-lake-raw", keys: ["bronze/bookings/bookings_2020-01.csv", "bronze/bookings/bookings_2020-02.csv", "bronze/bookings/bookings_2020-03.csv"], exact: true}
+            - {type: "config_refers", name: "aws_s3_object.bookings etag uses each.value", address: "aws_s3_object.bookings", argument: "etag", to: "each.value"}
+            - {type: "docker_exec", name: "the added line is in the bucket", container: "tf-localstack", cmd: "awslocal s3 cp s3://homestay-lake-raw/bronze/bookings/bookings_2020-03.csv -", expect: "^301,5,2,2020-03-31 23:00:00,1,26\\.00$", message: "Add the line to data/bookings_2020-03.csv, then apply again."}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_7_access
+    title: "Stage 7 — Who may do what: IAM"
+    items:
+      - id: iam_policies
+        title: "Roles, policies and least privilege"
+        type: lesson
+        file: lessons/stage7/iam_policies.html
+
+      - id: read_only_policy
+        title: "Let analysts read, and nothing more"
+        type: exercise
+        lesson:   lessons/stage7/iam_policies.html
+        exercise: playground/read_only_policy/main.tf
+        hints:    hints/stage7/read_only_policy.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "policy_allows", name: "lists the bucket and reads gold, nothing else", policy: "homestay-gold-read", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-lake"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze/bookings.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/gold/daily.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-lake"], ["s3:ListBucket", "arn:aws:s3:::payroll"]]}
+            - {type: "config_refers", name: "aws_iam_policy.analysts policy uses data.aws_iam_policy_document.analysts.json", address: "aws_iam_policy.analysts", argument: "policy", to: "data.aws_iam_policy_document.analysts.json"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: role_for_the_pipeline
+        title: "A role for the pipeline"
+        type: exercise
+        lesson:   lessons/stage7/iam_policies.html
+        exercise: playground/role_for_the_pipeline/main.tf
+        hints:    hints/stage7/role_for_the_pipeline.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "aws", name: "only Glue may take the role", args: "iam get-role --role-name homestay-pipeline", values: {"Role.AssumeRolePolicyDocument.Statement.0.Principal.Service": "glue.amazonaws.com", "Role.AssumeRolePolicyDocument.Statement.0.Action": "sts:AssumeRole"}}
+            - {type: "aws", name: "the policy is attached", args: "iam list-attached-role-policies --role-name homestay-pipeline", values: {"AttachedPolicies.0.PolicyName": "homestay-pipeline-write"}}
+            - {type: "config_refers", name: "aws_iam_role_policy_attachment.pipeline policy_arn uses aws_iam_policy.write_silver.arn", address: "aws_iam_role_policy_attachment.pipeline", argument: "policy_arn", to: "aws_iam_policy.write_silver.arn"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: tighten_a_policy
+        title: "Tighten a policy"
+        type: exercise
+        lesson:   lessons/stage7/iam_policies.html
+        exercise: playground/tighten_a_policy/main.tf
+        hints:    hints/stage7/tighten_a_policy.md
+        verifier: terraform
+        quiz:     quiz/stage7.yaml
+        terraform_checks:
+          rules:
+            - {type: "policy_allows", name: "exactly the loader's job", policy: "homestay-loader", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-lake"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/silver/a.csv"]], deny: [["s3:DeleteObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-lake"], ["s3:PutObject", "arn:aws:s3:::homestay-lake/bronze/a.csv"], ["s3:GetObject", "arn:aws:s3:::homestay-lake/gold/a.csv"], ["s3:DeleteObject", "arn:aws:s3:::homestay-lake/silver/a.csv"], ["s3:ListBucket", "arn:aws:s3:::payroll"]]}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_8_team_state
+    title: "Stage 8 — Shared state, import and drift"
+    items:
+      - id: remote_state
+        title: "State for a team"
+        type: lesson
+        file: lessons/stage8/remote_state.html
+
+      - id: move_state_to_s3
+        title: "Share the state"
+        type: exercise
+        lesson:   lessons/stage8/remote_state.html
+        exercise: playground/move_state_to_s3/main.tf
+        hints:    hints/stage8/move_state_to_s3.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "file", name: "the backend is s3 with a lock file", path: ".terraform/terraform.tfstate", matches: "\"use_lockfile\": true"}
+            - {type: "s3_keys", name: "the state is in the bucket", bucket: "homestay-tfstate", keys: ["lake/terraform.tfstate"]}
+            - {type: "state_resource", name: "the same lake name as before", address: "random_pet.lake", values: {"id": "homestay-lake-organic-joey"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: import_and_drift
+        title: "When reality and code disagree"
+        type: lesson
+        file: lessons/stage8/import_and_drift.html
+
+      - id: import_a_bucket
+        title: "Adopt a bucket that already exists"
+        type: exercise
+        lesson:   lessons/stage8/import_and_drift.html
+        exercise: playground/import_a_bucket/main.tf
+        hints:    hints/stage8/import_a_bucket.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "s3_keys", name: "the old file is still in the bucket", bucket: "homestay-legacy-exports", keys: ["2019/bookings.csv"], message: "Run `bash make_bucket.sh` first. If you applied before that, press x."}
+            - {type: "aws", name: "the bucket keeps its tags", args: "s3api get-bucket-tagging --bucket homestay-legacy-exports", values: {"TagSet": {"contains": [{"Key": "team", "Value": "data"}, {"Key": "owner", "Value": "Bao"}]}}}
+            - {type: "state_resource", name: "Terraform manages the bucket", address: "aws_s3_bucket.exports", values: {"bucket": "homestay-legacy-exports"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: undo_the_drift
+        title: "Find a change made by hand, and undo it"
+        type: exercise
+        lesson:   lessons/stage8/import_and_drift.html
+        exercise: playground/undo_the_drift/main.tf
+        hints:    hints/stage8/undo_the_drift.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "answer", name: "answer: owner_now", key: "owner_now", equals: "contractor-7"}
+            - {type: "answer", name: "answer: versioning_now", key: "versioning_now", equals: "Suspended"}
+            - {type: "aws", name: "the owner tag is An again", args: "s3api get-bucket-tagging --bucket homestay-lake-prod", values: {"TagSet": {"contains": [{"Key": "owner", "Value": "An"}]}}}
+            - {type: "aws", name: "versioning is on again", args: "s3api get-bucket-versioning --bucket homestay-lake-prod", values: {"Status": "Enabled"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: keep_the_change
+        title: "Keep a change made by hand"
+        type: exercise
+        lesson:   lessons/stage8/import_and_drift.html
+        exercise: playground/keep_the_change/main.tf
+        hints:    hints/stage8/keep_the_change.md
+        verifier: terraform
+        quiz:     quiz/stage8.yaml
+        terraform_checks:
+          rules:
+            - {type: "aws", name: "finance's tag is still on the bucket", args: "s3api get-bucket-tagging --bucket homestay-lake-finance", values: {"TagSet": {"contains": [{"Key": "cost_center", "Value": "FIN-42"}]}}, message: "Run `bash finance.sh`. If you applied over the tag, run it again."}
+            - {type: "state_resource", name: "the state knows the tag", address: "aws_s3_bucket.lake", values: {"tags.cost_center": "FIN-42"}}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+  - id: stage_9_team_work
+    title: "Stage 9 — Working in a team"
+    items:
+      - id: team_workflow
+        title: "Review, test, apply"
+        type: lesson
+        file: lessons/stage9/team_workflow.html
+
+      - id: saved_plan
+        title: "Apply exactly the plan that was reviewed"
+        type: exercise
+        lesson:   lessons/stage9/team_workflow.html
+        exercise: playground/saved_plan/main.tf
+        hints:    hints/stage9/saved_plan.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "saved_plan", name: "release.tfplan creates one file", file: "release.tfplan", actions: {"local_file.release": ["create"]}}
+            - {type: "state_resource", name: "the plan is applied", address: "local_file.release"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: write_a_test
+        title: "Write a test"
+        type: exercise
+        lesson:   lessons/stage9/team_workflow.html
+        exercise: playground/write_a_test/tests/naming.tftest.hcl
+        hints:    hints/stage9/write_a_test.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "tests_pass", name: "two tests pass, and catch broken code", min_runs: 2, broken: {"no_validation": "the validation of var.environment is gone", "wrong_name": "the bucket gets another name"}}
+
+      - id: final_lake
+        title: "Final exercise: a small data lake"
+        type: exercise
+        lesson:   lessons/stage9/team_workflow.html
+        exercise: playground/final_lake/main.tf
+        hints:    hints/stage9/final_lake.md
+        verifier: terraform
+        terraform_checks:
+          rules:
+            - {type: "plan_with", name: "refuses another environment", vars: {"environment": "staging"}, error: "Invalid value for variable"}
+            - {type: "plan_with", name: "names follow the variable", vars: {"environment": "dev"}, resources: {"aws_s3_bucket.lake": {"bucket": "homestay-final-dev", "tags.environment": "dev"}}}
+            - {type: "aws", name: "versioning is on", args: "s3api get-bucket-versioning --bucket homestay-final-prod", values: {"Status": "Enabled"}}
+            - {type: "aws", name: "public access is blocked", args: "s3api get-public-access-block --bucket homestay-final-prod", values: {"PublicAccessBlockConfiguration.BlockPublicAcls": true, "PublicAccessBlockConfiguration.IgnorePublicAcls": true, "PublicAccessBlockConfiguration.BlockPublicPolicy": true, "PublicAccessBlockConfiguration.RestrictPublicBuckets": true}}
+            - {type: "s3_keys", name: "the three files are in bronze", bucket: "homestay-final-prod", keys: ["bronze/bookings/bookings_2020-01.csv", "bronze/bookings/bookings_2020-02.csv", "bronze/bookings/bookings_2020-03.csv"], exact: true}
+            - {type: "policy_allows", name: "the policy reads bronze, nothing else", policy: "homestay-final-prod-read", allow: [["s3:ListBucket", "arn:aws:s3:::homestay-final-prod"], ["s3:GetObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"]], deny: [["s3:GetObject", "arn:aws:s3:::homestay-final-prod/gold/a.csv"], ["s3:PutObject", "arn:aws:s3:::homestay-final-prod/bronze/a.csv"], ["s3:DeleteBucket", "arn:aws:s3:::homestay-final-prod"]]}
+            - {type: "aws", name: "only Glue may take the role", args: "iam get-role --role-name homestay-final-prod", values: {"Role.AssumeRolePolicyDocument.Statement.0.Principal.Service": "glue.amazonaws.com", "Role.AssumeRolePolicyDocument.Statement.0.Action": "sts:AssumeRole"}}
+            - {type: "aws", name: "the policy is attached", args: "iam list-attached-role-policies --role-name homestay-final-prod", values: {"AttachedPolicies.0.PolicyName": "homestay-final-prod-read"}}
+            - {type: "output", name: "output bucket_name", output: "bucket_name", value: "homestay-final-prod"}
+            - {type: "output", name: "output role_arn", output: "role_arn", value: "arn:aws:iam::000000000000:role/homestay-final-prod"}
+            - {type: "fmt", name: "formatted with terraform fmt"}
+            - {type: "clean_plan", name: "nothing left to change"}
+
+      - id: whats_next
+        title: "What to learn next"
+        type: lesson
+        file: lessons/stage9/whats_next.html
+        quiz:     quiz/stage9.yaml

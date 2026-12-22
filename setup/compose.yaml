@@ -1,0 +1,11 @@
+# LocalStack 4.14.0 is the last image that starts without an account. Do not change it to `latest`:
+# newer images stop at once and ask for LOCALSTACK_AUTH_TOKEN.
+name: learn-terraform
+services:
+  localstack:
+    image: localstack/localstack:4.14.0
+    container_name: tf-localstack
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      SERVICES: s3,iam,sts

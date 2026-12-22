@@ -1,0 +1,5 @@
+# The value that the tag "owner" has after drift.sh
+owner_now =
+
+# The versioning status after drift.sh
+versioning_now =
