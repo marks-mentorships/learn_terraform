@@ -22,7 +22,23 @@ Without them, zsh says `no matches found`, and bash removes the double quotes, s
 
 ## count, and why names are better
 
-`count = 3` also makes copies, but it numbers them: `[0]`, `[1]`, `[2]`. Here three cities came from a list with `count`. Then `Hue`, the middle one, was removed:
+`count = 3` also makes copies, but it numbers them: `[0]`, `[1]`, `[2]`. Here `count` reads three cities from a list:
+
+```hcl
+variable "cities" {
+  type    = list(string)
+  default = ["Hanoi", "Hue", "Da Nang"]
+}
+
+resource "local_file" "city" {
+  count = length(var.cities)
+
+  filename = "out/${var.cities[count.index]}.txt"
+  content  = "City: ${var.cities[count.index]}\n"
+}
+```
+
+`length` counts the elements. `count.index` is the number of the copy. After an apply, `Hue`, the middle city, was removed from the list:
 
 ```text
   # local_file.city[1] must be replaced
@@ -198,6 +214,6 @@ Plan: 2 to add, 0 to change, 0 to destroy.
 - Giving `for_each` a list. Use `toset` or a for expression.
 - Using `each.value` without a field when the value is an object.
 - An address without single quotes in the shell.
-- Changing `count` to `for_each` on applied resources. The addresses change from `[0]` to `["Hanoi"]`, so Terraform replaces them unless you add `moved` blocks.
+- Changing `count` to `for_each` on applied resources. The addresses change from `[0]` to `["Hanoi"]`, so Terraform destroys the old ones and creates new ones. A `moved` block for each copy prevents that.
 
 Press `n` to move on.

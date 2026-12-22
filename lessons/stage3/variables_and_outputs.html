@@ -25,6 +25,8 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>You read the value with <code>var.city</code>. As a value on its own you write <code>var.city</code>, without quotes. Inside a text you write <code>"Bookings for ${var.city}"</code>.</p>
 <p>A variable without a <code>default</code> is required. In a terminal, Terraform stops and asks for it:</p>
 <pre><code class="language-text">var.city
+  City of the report
+
   Enter a value:
 </code></pre>
 <p>With <code>-input=false</code>, as in scripts and pipelines, it does not ask. It fails:</p>

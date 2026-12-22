@@ -15,5 +15,5 @@ arrow([[1500,520],[1550,505],[1600,520]],{stroke:BLUE,strokeWidth:4});
 frame(1610,380,340,260,'terminal','');
 text('terraform',1780,520,38);
 text('output',1780,575,38);
-text('out/hue-bookings.txt',1700,720,34);
+text('out/da nang-bookings.txt',1700,720,34);
 signature();

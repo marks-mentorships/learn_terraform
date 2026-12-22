@@ -23,7 +23,20 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </code></pre>
 <p>Without them, zsh says <code>no matches found</code>, and bash removes the double quotes, so Terraform cannot read the address.</p>
 <h2>count, and why names are better</h2>
-<p><code>count = 3</code> also makes copies, but it numbers them: <code>[0]</code>, <code>[1]</code>, <code>[2]</code>. Here three cities came from a list with <code>count</code>. Then <code>Hue</code>, the middle one, was removed:</p>
+<p><code>count = 3</code> also makes copies, but it numbers them: <code>[0]</code>, <code>[1]</code>, <code>[2]</code>. Here <code>count</code> reads three cities from a list:</p>
+<pre><code class="language-hcl">variable &quot;cities&quot; {
+  type    = list(string)
+  default = [&quot;Hanoi&quot;, &quot;Hue&quot;, &quot;Da Nang&quot;]
+}
+
+resource &quot;local_file&quot; &quot;city&quot; {
+  count = length(var.cities)
+
+  filename = &quot;out/${var.cities[count.index]}.txt&quot;
+  content  = &quot;City: ${var.cities[count.index]}\n&quot;
+}
+</code></pre>
+<p><code>length</code> counts the elements. <code>count.index</code> is the number of the copy. After an apply, <code>Hue</code>, the middle city, was removed from the list:</p>
 <pre><code class="language-text">  # local_file.city[1] must be replaced
 ...
           - City: Hue
@@ -159,7 +172,7 @@ Plan: 2 to add, 0 to change, 0 to destroy.
 <li>Giving <code>for_each</code> a list. Use <code>toset</code> or a for expression.</li>
 <li>Using <code>each.value</code> without a field when the value is an object.</li>
 <li>An address without single quotes in the shell.</li>
-<li>Changing <code>count</code> to <code>for_each</code> on applied resources. The addresses change from <code>[0]</code> to <code>["Hanoi"]</code>, so Terraform replaces them unless you add <code>moved</code> blocks.</li>
+<li>Changing <code>count</code> to <code>for_each</code> on applied resources. The addresses change from <code>[0]</code> to <code>["Hanoi"]</code>, so Terraform destroys the old ones and creates new ones. A <code>moved</code> block for each copy prevents that.</li>
 </ul>
 <p>Press <code>n</code> to move on.</p>
 </body>

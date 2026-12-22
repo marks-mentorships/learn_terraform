@@ -22,6 +22,8 @@ A variable without a `default` is required. In a terminal, Terraform stops and a
 
 ```text
 var.city
+  City of the report
+
   Enter a value:
 ```
 
