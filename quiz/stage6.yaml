@@ -59,7 +59,7 @@ questions:
   - id: stage6_05
     difficulty: easy
     type: multiple_choice
-    prompt: "Versioning is on. A colleague uploads a wrong file over `bronze/bookings/2020-01.csv`. What happens to the old file?"
+    prompt: "Versioning is on. A colleague uploads a wrong file over `bronze/bookings/bookings_2020-01.csv`. What happens to the old file?"
     options:
       a: "It is kept as an older version"
       b: "It is deleted for good"

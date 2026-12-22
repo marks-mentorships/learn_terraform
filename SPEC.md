@@ -609,9 +609,9 @@ safe_to_apply =
 6. `terraform destroy`: the same graph, backwards. `terraform plan -destroy` shows it first.
 7. Delete with Terraform, not by hand: the state must know.
 
-**Drawing.** manifest.json points to bookings.csv. Numbers 1 and 2 for create. Below, the same picture with 1 and 2 swapped for destroy.
+**Drawing.** listings.sha256 points to listings.csv. Numbers 1 and 2 for create. Below, the same picture with 1 and 2 swapped for destroy.
 
-**Worked example.** A csv file and a checksum file that refers to it; the apply output shows bookings "Creating..." before the manifest.
+**Worked example.** listings.csv, a .sha256 file that refers to it and a note; the apply output shows the checksum file waiting for listings. A manifest would give away `reference_resources`.
 
 #### `reference_resources` (exercise): Connect two resources
 
@@ -738,7 +738,7 @@ Needs: Terraform.
 5. Secrets: `sensitive = true` hides a value on the screen. The state file holds it as plain text.
 6. So: never commit state to Git. .gitignore gets `*.tfstate*` and `.terraform/`. The lock file `.terraform.lock.hcl` does belong in Git.
 
-**Drawing.** Three columns: code (random_pet.lake), state (id homestay-up-bream), real world (the thing). The state is the string that ties the outer two.
+**Drawing.** Three columns: code (local_file.todo), state (the address tied to its id), real world (out/todo.txt). Not random_pet.lake: its name is the `inspect_state` answer. The state is the string that ties the outer two.
 
 **Worked example.** `terraform state list` and `state show` on a small state with a random_pet, with the real output.
 
@@ -1867,7 +1867,7 @@ Needs: Terraform, Docker and LocalStack.
 
 **Outline.**
 
-1. An S3 bucket is a named place for files (objects). An object has a key, such as bronze/bookings/2020-01.csv. Folders are only a way to read keys.
+1. An S3 bucket is a named place for files (objects). An object has a key, such as bronze/bookings/bookings_2020-01.csv. Folders are only a way to read keys.
 2. LocalStack answers like AWS, in one container, on port 4566.
 3. The provider block, line by line: endpoints, the fake keys, s3_use_path_style, the skip lines. Safety: with fixed fake keys and local endpoints, this code cannot reach a real account, even if you have one.
 4. `docker exec tf-localstack awslocal s3 ls`: the AWS command line, inside the container. Nothing to install.
@@ -2185,7 +2185,7 @@ data "aws_iam_policy_document" "analysts" {
 
 **Untouched scaffold fails:** the policy does not exist.
 
-**Also fails.** GetObject on `/*` (bronze becomes readable) and GetObject on the bucket arn (nothing becomes readable).
+**Also fails.** GetObject on `/*` (bronze becomes readable), GetObject on `silver/*` too, and GetObject on the bucket arn (nothing becomes readable).
 
 **Hints.**
 
@@ -2329,6 +2329,8 @@ resource "aws_iam_policy" "loader" {
 **Solution.** Three statements: list the bucket, get bronze/*, put silver/*. Run: `tests/solutions/tighten_a_policy.sh`.
 
 **Check.** exactly the loader's job (`policy_allows`); nothing left to change (`clean_plan`).
+
+**Also fails.** Reading `silver/` as well as `bronze/`.
 
 **Untouched scaffold fails:** the policy allows deleting.
 
@@ -2660,7 +2662,7 @@ Needs: Terraform; Docker and LocalStack for the final exercise.
 6. `terraform test`: run blocks, `command = plan`, `assert`, `expect_failures`. With command = plan nothing is built.
 7. Dev and prod: the same code, separate state. A folder or a backend key for each. Workspaces share one configuration and one backend, which makes it easy to change the wrong one.
 
-**Drawing.** A conveyor belt: pull request, checks, the plan as a comment, a person with a stamp, apply. The plan file travels along the whole belt.
+**Drawing.** A conveyor belt: pull request, checks, the plan as a comment, a person with a stamp, apply. The plan file rides the belt from the plan step to apply.
 
 **Worked example.** A test file with one run block for the `greeting` module: pass, then break the code and see it fail.
 

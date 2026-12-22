@@ -8,7 +8,7 @@ Until now your resources were files and containers. Real data teams also keep da
 
 - A **bucket** is a named place for files.
 - An **object** is one file in a bucket.
-- A **key** is the name of an object, such as `bronze/bookings/2020-01.csv`.
+- A **key** is the name of an object, such as `bronze/bookings/bookings_2020-01.csv`.
 
 S3 has no real folders. `bronze/bookings/` is only the start of the key. Tools show it as a folder so that you can read the keys.
 
