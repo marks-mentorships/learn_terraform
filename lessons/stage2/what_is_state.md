@@ -183,7 +183,9 @@ A team still has to share the state. Stage 8 shows how.
 
 ## Common mistakes
 
-- **Leaving out the quotes.** In zsh, `terraform state show local_file.note["a"]` answers `no matches found: local_file.note[a]`. Put single quotes around the address.
+- **Leaving out the quotes** in `terraform state show local_file.note["a"]`. Put single quotes around the address. Without them you see:
+  - **Mac:** `no matches found: local_file.note[a]`
+  - **WSL:** `Error: Error parsing instance address: local_file.note[a]`
 - **Editing `terraform.tfstate` by hand.** Change the code and apply instead.
 - **Thinking `sensitive = true` protects the file.** It only hides the screen output.
 - **Ignoring `.terraform.lock.hcl` in Git.** Commit it.

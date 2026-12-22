@@ -6,7 +6,7 @@ text('the state',1000,90,56);
 text('the real world',1680,90,56);
 
 let y=frame(40,170,600,420,'editor','main.tf');
-lines(['resource "local_file" "todo" {','  filename =','    "out/todo.txt"','}'],62,y+80,36,70,'start');
+lines(['resource "local_file" "todo" {','  filename = "out/todo.txt"','  content  = "stay\\n"','}'],62,y+80,36,70,'start');
 
 highlight(752,318,500,62);
 y=frame(700,170,600,420,'editor','terraform.tfstate');

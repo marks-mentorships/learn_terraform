@@ -40,7 +40,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 Plan: 1 to add, 0 to change, 1 to destroy.
 </code></pre>
 <p>For a random number this only means a new number. For a warehouse it means the old one is deleted with its data, and you get an empty one.</p>
-<p><img alt="Top, rename without moved: the box random_integer.port with value 8028 is crossed out, and a new box random_integer.warehouse_port with an unknown value appears. Bottom, with a moved block: one box keeps value 8028 and only its label changes from port to warehouse_port." src="../../images/stage2/refactoring/01_moved_or_not.png" /></p>
+<p><img alt="Top, rename without moved: the box random_integer.port with value 8028 is crossed out, and a new box random_integer.warehouse_port with an unknown value appears. Bottom, with a moved block: a has moved to arrow joins random_integer.port to random_integer.warehouse_port, and both hold the same value 8028." src="../../images/stage2/refactoring/01_moved_or_not.png" /></p>
 <h2><code>moved</code>: same thing, new address</h2>
 <p>Add this block next to the renamed resource:</p>
 <pre><code class="language-hcl">moved {

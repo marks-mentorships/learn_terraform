@@ -159,7 +159,9 @@ resource &quot;random_password&quot; &quot;api&quot; {
 <p>A team still has to share the state. Stage 8 shows how.</p>
 <h2>Common mistakes</h2>
 <ul>
-<li><strong>Leaving out the quotes.</strong> In zsh, <code>terraform state show local_file.note["a"]</code> answers <code>no matches found: local_file.note[a]</code>. Put single quotes around the address.</li>
+<li><strong>Leaving out the quotes</strong> in <code>terraform state show local_file.note["a"]</code>. Put single quotes around the address. Without them you see:</li>
+<li><strong>Mac:</strong> <code>no matches found: local_file.note[a]</code></li>
+<li><strong>WSL:</strong> <code>Error: Error parsing instance address: local_file.note[a]</code></li>
 <li><strong>Editing <code>terraform.tfstate</code> by hand.</strong> Change the code and apply instead.</li>
 <li><strong>Thinking <code>sensitive = true</code> protects the file.</strong> It only hides the screen output.</li>
 <li><strong>Ignoring <code>.terraform.lock.hcl</code> in Git.</strong> Commit it.</li>
