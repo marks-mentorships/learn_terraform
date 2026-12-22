@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Course files only. No lint here: this workflow cannot seed playground/, where `exercise:` points.
+  course:
+    uses: marks-mentorships/.github/.github/workflows/course-ci.yml@main
+    with:
+      test-path: tests/test_course_files.py
+      run-lint: false
+
+  # The solutions of the exercises that need only Terraform, then lint on a seeded playground.
+  exercises:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.13'
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: uv sync
+      - run: uv run pytest -q tests/test_solutions.py -m "not docker"
+      - run: uv run terraform-learn reset --yes
+      - run: uv run terraform-learn lint

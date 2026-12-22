@@ -15,3 +15,6 @@ playground/
 # Downloaded providers
 .providers/
 .terraform/
+
+# npm packages of the drawing renderer (a symlink also counts, so no slash at the end)
+drawings/node_modules

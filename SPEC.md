@@ -42,7 +42,7 @@ Left out on purpose: provisioners, dynamic blocks, workspaces, `terraform_remote
 | LocalStack | `localstack/localstack:4.14.0` | `setup/compose.yaml` |
 | Postgres | `postgres:18-alpine` | `seed/*/main.tf` |
 | nginx | `nginx:1.29-alpine` | `seed/first_container` |
-| Python | `>=3.11` | `pyproject.toml` (to be written) |
+| Python | `>=3.11` | `pyproject.toml` |
 
 The four providers were the newest releases on registry.terraform.io on 2026-12-22. Terraform 1.17.3 was the newest CLI.
 
@@ -88,7 +88,11 @@ No AWS account, no AWS CLI, no `psql` and no Graphviz.
 | `setup/compose.yaml` | LocalStack. |
 | `.providers/` | The provider cache, ignored by git. |
 | `data/make_data.py`, `data/*.csv` | The bookings files and their generator. |
-| `lessons/`, `hints/`, `quiz/`, `drawings/`, `images/`, `cli/main.py`, `pyproject.toml`, `build_lessons.py` | **Not written yet.** |
+| `cli/main.py`, `pyproject.toml`, `uv.lock` | The course command, on learn_engine v0.1.1. |
+| `build_lessons.py` | Builds `lessons/**/*.md` to HTML. |
+| `drawings/render.mjs`, `drawings/src/` | Renders the drawings to `images/`. |
+| `tests/` | See "Tests". |
+| `lessons/`, `hints/`, `quiz/` | One file per lesson, exercise and stage, written from this document. |
 
 There are no separate exercise pages. The task is the comment at the top of the file the learner edits. That fits the engine: it prints the `exercise:` path with "Open the file for step-by-step instructions".
 
@@ -96,7 +100,7 @@ There is no `original:`. With `playground=True`, the `x` key deletes `playground
 
 ## The engine settings
 
-`cli/main.py` needs this. The names are those of learn_engine 0.1.0.
+This is `cli/main.py`.
 
 ```python
 """terraform-learn: infrastructure as code for data teams."""
@@ -135,7 +139,7 @@ if __name__ == "__main__":
 
 `seed_env` matters: the engine runs `setup.sh` with an empty home folder, so the docker command inside it no longer knows the learner's Docker context.
 
-This file was run with learn_engine v0.1.0: the course starts, lists 56 items, and `reset --yes` seeds every exercise.
+With learn_engine v0.1.1 the course starts, lists 56 items, and `reset --yes` seeds every exercise.
 
 ## The data
 
@@ -226,11 +230,13 @@ All of these were seen with the pinned versions.
 - postgres:18 keeps its data below /var/lib/postgresql. Older guides say /var/lib/postgresql/data.
 - `terraform validate` can print the same error several times.
 
-## Tests to write
+## Tests
 
-`tests/test_solutions.py` seeds each exercise into a temporary course root and checks four things: the fresh folder fails; the folder fails after `init` and `apply` of the untouched scaffold; the solution exits with 0; the checks then pass. Add the cases under "Also fails". Add other correct answers too, and check that they pass: `each.key` in `upload_the_data`, trust policies written with `jsonencode` and lists, and one more `terraform apply` at the end of `change_a_file`, `warehouse_volume` and `destroy_it` (there, a second destroy). All of these were tried. Mark the exercises of Stages 4 and 6 to 9 so that they are skipped when Docker is not there. Set `TF_PLUGIN_CACHE_DIR` once for the whole run.
+`tests/test_solutions.py` seeds each exercise into a temporary copy of the course and checks with the real command: the fresh folder fails; the folder fails after `init` and `apply` of the untouched scaffold; the solution exits with 0; the checks then pass. Its `VARIANTS` table holds the cases under "Also fails" and other correct answers, such as `each.key` in `upload_the_data`, trust policies written with `jsonencode` and lists, and one more `apply` at the end. Add a line there when you find another wrong or right answer. Exercises that need Docker have the marker `docker` and are skipped when Docker is not running.
 
-The engine's `terraform-learn lint` checks paths, hints and quizzes. It wants every `exercise:` file to exist, and `playground/` is empty in a fresh clone. So CI must seed first:
+`tests/test_course_files.py` needs neither Terraform nor Docker. It compares seeds, solutions, rule types, provider pins, the generated data and the built lesson pages.
+
+The engine's `terraform-learn lint` checks paths, hints and quizzes. It wants every `exercise:` file to exist, and `playground/` is empty in a fresh clone. So CI seeds first, in its own job:
 
 ```bash
 uv run terraform-learn reset --yes

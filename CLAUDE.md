@@ -21,9 +21,7 @@ The course runs on the shared engine ([learn_engine](https://github.com/marks-me
 
 An exercise has no page of its own. Its `lesson:` points at the lesson page that teaches it, so one lesson page serves one to four exercises. Its `exercise:` is the file the learner edits, in `playground/<id>/`.
 
-Lessons are written in Markdown and built to HTML: `uv run python build_lessons.py lessons/stageN/<id>.md`. Never edit `.html` by hand.
-
-`SPEC.md` says which of these files do not exist yet. `build_lessons.py` comes from the engine's course template. `drawings/` (helpers and renderer) comes from learn_git_github.
+Lessons are written in Markdown and built to HTML. See "Building lessons and drawings". The course's words are defined in `GLOSSARY.md`; use them.
 
 ## Item format
 
@@ -116,13 +114,16 @@ The rule types are in `SPEC.md`, "Verifier design".
 ## Tests
 
 ```bash
-uv run pytest                      # everything
-uv run pytest -k "first_file"      # one exercise
-uv run terraform-learn reset --yes # seeds every playground folder; lint needs them
+uv run pytest tests/test_course_files.py                   # files only, 1 second
+uv run pytest tests/test_solutions.py -k "first_file"      # one exercise
+uv run pytest tests/test_solutions.py -m "not docker"      # everything that needs only Terraform
+uv run pytest                                              # everything; also starts LocalStack
 uv run terraform-learn lint
 ```
 
-`reset --yes` deletes your own `playground/` and stops the course's containers.
+`tests/test_solutions.py` works in a temporary copy of the course, but containers, buckets and ports have the same names as in your playground. A run removes the containers and buckets of the exercises it tests.
+
+`lint` wants the `playground/` folders to exist. In a fresh clone, `uv run terraform-learn reset --yes` makes them. That command also deletes everybody's work in `playground/`, removes the course's containers and stops LocalStack. Never run it while others work in the same clone. `reset` and `lint` are also what CI runs.
 
 A solution script runs with `playground/<id>/` as its folder and with `TF_PLUGIN_CACHE_DIR` set. It uses `-auto-approve` and must exit with 0. It may reach the end in any way.
 
@@ -135,17 +136,70 @@ One file per stage, 8 to 12 questions, on the topics at the end of each stage in
 - The engine shuffles the options. Do not write "all of the above" or "the first option".
 - Prefer "what will this plan do?" with a few lines of real plan output to "what is the definition of?".
 
-## Drawings
+## Building lessons and drawings
 
-Render one with `uv run python drawings/render.py drawings/src/stageN/<id>/NN_name.js`, and link it in the lesson as `![what the picture shows](../../images/stageN/<id>/NN_name.png)`.
+Run everything from the course root. If your shell has another virtual environment active, put `env -u VIRTUAL_ENV` in front of `uv run`.
 
-Use the hub's hand-drawn style: ink on white, one violet highlight on the point, at most one blue accent. Draw real addresses, file names and plan symbols. The alt text says what the picture shows. Open every rendered PNG and check for cut-off text, overlaps and wrong data.
+**One lesson page.** Write `lessons/stageN/<id>.md`, where `<id>` is the item id in `curriculum.yaml`. Then build it:
+
+```bash
+uv run python build_lessons.py lessons/stageN/<id>.md    # writes <id>.html next to it
+```
+
+Commit both files. The course opens the `.html`. Never edit it by hand, and build again after each change: a test compares the two. Always pass a path. Without one, the script rebuilds every page, also those of other agents. The first line of the Markdown is the page title. Hints and quizzes are not built.
+
+**One drawing.** Write `drawings/src/stageN/<id>/NN_name.js` (`01_`, `02_`, ...). It starts with these comment lines:
+
+```js
+// size: 2000x1200
+// out: images/stageN/<id>/NN_name.png
+// Reader gets: one sentence, what the reader should understand at a glance
+```
+
+The first two lines are required. `out:` is relative to the course root. Then render it with Node 22 (the default `node` on this Mac is 18):
+
+```bash
+cd drawings
+export PATH="$HOME/.nvm/versions/node/v22.23.2/bin:$PATH"
+npm ci                                               # once per clone; node_modules is not in git
+npx playwright install chromium-headless-shell       # once per computer
+node render.mjs src/stageN/<id>/NN_name.js           # always name the file; no argument renders all
+```
+
+Commit the `.js` and the `.png`. Link it in the lesson as `![what the picture shows](../../images/stageN/<id>/NN_name.png)`. The alt text says what the picture shows, not "diagram".
+
+`drawings/src/stage0/what_is_iac/01_by_hand_or_as_code.js` is a working example. These helpers are ready to use:
+
+| Helper | Draws |
+|---|---|
+| `text(s, x, y, size, anchor, color)` | one line of text; `anchor` is `'middle'` (default), `'start'` or `'end'` |
+| `lines([...], x, y, size, lineHeight, anchor, color)` | several lines, such as code or plan output |
+| `rect(x, y, w, h)`, `ell(cx, cy, w, h)`, `line(x1, y1, x2, y2)`, `curve([[x, y], ...])`, `arrow([[x, y], ...])` | shapes; the last argument may be `{stroke: BLUE, strokeWidth: 3}` |
+| `frame(x, y, w, h, 'editor', 'main.tf')` | a window; also `'terminal'` or `'browser'`. Returns the y where the content starts |
+| `cyl(x, y, w, h)` | a storage cylinder: a bucket, a volume or a database |
+| `highlight(x, y, w, h)` | the violet swipe. Call it before you draw the ink on top |
+| `person(x, groundY, {s, pose, to, look, mood})` | a person; `pose` is `'rest'`, `'wave'`, `'think'` or `'point'` with `to: [x, y]` |
+| `signature()` | the last line of every drawing, bottom right |
+
+Colours are `INK`, `GREY`, `BLUE` and `VIOLET`.
+
+**Style.**
+
+- Ink on white, hand-drawn. 2000 wide, 900 to 1200 high.
+- The page shows a picture about 810 px wide. Keep text at 34 or larger, and code at 36 or larger.
+- At most one violet highlight, on the point. At most one blue accent (one arrow, or one set of arrows with the same meaning). Everything else is black or grey.
+- Draw real data, not icons: real addresses, file names, values, plan symbols and output from this course.
+- No logos. Write the name of the tool in a box.
+- Open every PNG after every render. Check for cut-off text, overlaps, arrows that miss, and wrong data. A fix often moves something else.
 
 ## Rules for agents working in parallel
 
 - Touch only your own stage's files: `lessons/stageN/`, `hints/stageN/`, `quiz/stageN.yaml`, and its drawings and images.
 - Do not edit `curriculum.yaml`, `seed/`, `verifier/`, `setup/`, `env.sh`, `data/` or the tests. If something there is wrong, say so in your report.
 - Stages 6 to 9 share one LocalStack container and fixed names. Two agents must not run the same exercise at the same time on one computer. Never stop `tf-localstack` while others work.
+- Do not run `terraform-learn reset`, the whole test suite, or `render.mjs` and `build_lessons.py` without a path while others work.
+- Run only one `terraform init` at a time on one clone: the provider cache is shared, and Terraform does not lock it.
+- To try an exercise, use its own `playground/<id>/`. For a lesson's worked example, use a scratch folder outside the repo, with other container and bucket names than the exercises have. Remove what you made.
 - Never run a course file against a real AWS account.
 - Do not commit or push unless your task says so.
 - Do not link to private repos of the organisation (the dbt, Airflow and Spark courses).
