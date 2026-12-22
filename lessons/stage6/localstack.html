@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>A pretend AWS on your computer</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>A pretend AWS on your computer</h1>
+<p>Until now your resources were files and containers. Real data teams also keep data in a cloud. The most used one is AWS. In this stage you build a <strong>data lake</strong>: a store for data files. You do not need an AWS account.</p>
+<h2>A bucket holds objects</h2>
+<p><strong>S3</strong> is the AWS service that stores files.</p>
+<ul>
+<li>A <strong>bucket</strong> is a named place for files.</li>
+<li>An <strong>object</strong> is one file in a bucket.</li>
+<li>A <strong>key</strong> is the name of an object, such as <code>bronze/bookings/2020-01.csv</code>.</li>
+</ul>
+<p>S3 has no real folders. <code>bronze/bookings/</code> is only the start of the key. Tools show it as a folder so that you can read the keys.</p>
+<h2>LocalStack answers like AWS</h2>
+<p><strong>LocalStack</strong> is a program that answers the same requests as AWS. It runs in one container on your computer, on port 4566. It is not AWS. It covers a part of AWS, it forgets its data when it stops, and it does not check permissions.</p>
+<p><img alt="main.tf has fake keys and an s3 endpoint on localhost port 4566. plan and apply go to a LocalStack container on your computer, which holds the bucket homestay-demo. The line to real AWS is crossed out: no call goes there." src="../../images/stage6/localstack/01_your_computer_not_aws.png" /></p>
+<p>Start it in your second tab:</p>
+<pre><code class="language-bash">source ~/learn_terraform/env.sh
+docker compose -f ~/learn_terraform/setup/compose.yaml up -d
+docker compose -f ~/learn_terraform/setup/compose.yaml ps
+</code></pre>
+<pre><code>NAME            IMAGE                          COMMAND                  SERVICE      CREATED         STATUS                   PORTS
+tf-localstack   localstack/localstack:4.14.0   &quot;docker-entrypoint.sh&quot;   localstack   2 minutes ago   Up 2 minutes (healthy)   4510-4559/tcp, 5678/tcp, 127.0.0.1:4566-&gt;4566/tcp
+</code></pre>
+<p><code>127.0.0.1:4566-&gt;4566/tcp</code> means: port 4566 on your computer leads to port 4566 in the container. The other ports are not opened on your computer.</p>
+<h2>The provider block</h2>
+<p>The <code>aws</code> provider normally talks to real AWS. These lines point it at LocalStack:</p>
+<pre><code class="language-hcl">provider &quot;aws&quot; {
+  region                      = &quot;us-east-1&quot;
+  access_key                  = &quot;test&quot;
+  secret_key                  = &quot;test&quot;
+  s3_use_path_style           = true
+  skip_credentials_validation = true
+  skip_metadata_api_check     = true
+  skip_requesting_account_id  = true
+
+  endpoints {
+    s3  = &quot;http://localhost:4566&quot;
+    iam = &quot;http://localhost:4566&quot;
+    sts = &quot;http://localhost:4566&quot;
+  }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>region</code></td>
+<td>The AWS region. Real AWS has data centres in many regions.</td>
+</tr>
+<tr>
+<td><code>access_key</code>, <code>secret_key</code></td>
+<td>The sign-in. LocalStack accepts any value.</td>
+</tr>
+<tr>
+<td><code>s3_use_path_style</code></td>
+<td>Puts the bucket name in the path, <code>localhost:4566/my-bucket</code>, not in the host name.</td>
+</tr>
+<tr>
+<td><code>skip_credentials_validation</code></td>
+<td>Does not ask AWS first whether the keys are good.</td>
+</tr>
+<tr>
+<td><code>skip_metadata_api_check</code></td>
+<td>Does not look for a sign-in on a cloud server.</td>
+</tr>
+<tr>
+<td><code>skip_requesting_account_id</code></td>
+<td>Does not look up the account number when it starts.</td>
+</tr>
+<tr>
+<td><code>endpoints</code></td>
+<td>The address for each service: S3 (files), IAM (permissions), STS (who am I).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Safety.</strong> The keys in the block win over any AWS sign-in on your computer. The three services go to <code>localhost</code>. So this code cannot change a real account, even if you have one. A service that is not in <code>endpoints</code> would go to real AWS, which refuses the key <code>test</code>.</p>
+<h2>Look inside</h2>
+<p>The AWS command line tool is already inside the container, under the name <code>awslocal</code>. There is nothing to install.</p>
+<pre><code class="language-bash">docker exec tf-localstack awslocal s3 ls
+</code></pre>
+<p>It lists the buckets. It prints nothing when there are none.</p>
+<h2>A worked example</h2>
+<p>This code asks who is signed in, and makes one bucket. A <strong>data source</strong> reads something and creates nothing.</p>
+<pre><code class="language-hcl">data &quot;aws_caller_identity&quot; &quot;me&quot; {}
+
+output &quot;caller_arn&quot; {
+  value = data.aws_caller_identity.me.arn
+}
+
+resource &quot;aws_s3_bucket&quot; &quot;demo&quot; {
+  bucket = &quot;homestay-demo&quot;
+}
+</code></pre>
+<p>After <code>terraform init</code>, <code>terraform apply</code> prints:</p>
+<pre><code>data.aws_caller_identity.me: Reading...
+data.aws_caller_identity.me: Read complete after 1s [id=000000000000]
+...
+Plan: 1 to add, 0 to change, 0 to destroy.
+...
+aws_s3_bucket.demo: Creating...
+aws_s3_bucket.demo: Creation complete after 0s [id=homestay-demo]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+caller_arn = &quot;arn:aws:iam::000000000000:root&quot;
+</code></pre>
+<p>The account <code>000000000000</code> is LocalStack&rsquo;s. No real account has this number. An <strong>arn</strong> is the full name that AWS gives to a thing. It is an attribute: you can read it after AWS has made the resource.</p>
+<p>A bucket can also have <strong>tags</strong>, labels as a map. A team uses them to see who owns what:</p>
+<pre><code class="language-hcl">  tags = {
+    team = &quot;data&quot;
+  }
+</code></pre>
+<p>Now ask LocalStack itself:</p>
+<pre><code class="language-bash">docker exec tf-localstack awslocal s3 ls
+</code></pre>
+<pre><code>2026-12-22 13:47:04 homestay-demo
+</code></pre>
+<h2>It forgets, your state does not</h2>
+<p>LocalStack does not keep its data. When the container stops or restarts, your buckets are gone. The state file on your computer still lists them.</p>
+<p>After a restart, <code>terraform plan</code> reads the bucket, does not find it, and wants to create it again:</p>
+<pre><code>aws_s3_bucket.demo: Refreshing state... [id=homestay-demo]
+...
+  # aws_s3_bucket.demo will be created
+...
+Plan: 1 to add, 0 to change, 0 to destroy.
+</code></pre>
+<p><code>terraform apply</code> puts it back.</p>
+<p>When LocalStack is not running at all, <code>plan</code> is slow. Then it shows <code>connection refused</code> errors, or it says that it will create a bucket that you already made. Run <code>docker compose ... ps</code> before you trust such a plan.</p>
+<p>The image is pinned to <code>4.14.0</code>. Newer LocalStack images ask for an account and a token. Do not change the version.</p>
+<h2>On real AWS</h2>
+<p>To use a real account you would:</p>
+<ol>
+<li>Remove <code>endpoints</code>, the two fake keys, <code>s3_use_path_style</code> and the three <code>skip_</code> lines.</li>
+<li>Sign in to AWS with your own account.</li>
+<li>Choose bucket names that nobody else in the world has.</li>
+</ol>
+<p>Real AWS keeps your data after you close your computer. It can cost money. It also checks permissions, which LocalStack does not.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Running <code>awslocal</code> on your own computer. It is inside the container: put <code>docker exec tf-localstack</code> in front.</li>
+<li>A wrong port in <code>endpoints</code>. The error says <code>connection refused</code>.</li>
+<li>Forgetting <code>source ~/learn_terraform/env.sh</code> in a new tab.</li>
+<li>Restarting Docker, then thinking that Terraform lost your bucket. Run <code>terraform apply</code> again.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

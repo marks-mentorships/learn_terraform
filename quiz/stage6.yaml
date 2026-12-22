@@ -1,0 +1,121 @@
+topic: stage6
+questions:
+  - id: stage6_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is LocalStack?"
+    options:
+      a: "A program on your computer that answers like AWS"
+      b: "A free account on real AWS that has strict limits"
+      c: "A tool that copies your real AWS account"
+      d: "A part of Terraform that stores the state"
+    answer: a
+    explanation: |
+      LocalStack runs in a container on your computer and answers the same requests as AWS. It is not AWS: your data is lost when it stops, and it does not check permissions.
+    related_item: localstack
+
+  - id: stage6_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In the `aws` provider block, which part sends the S3 calls to your computer and not to real AWS?"
+    options:
+      a: "`region = \"us-east-1\"`"
+      b: "`s3_use_path_style = true`"
+      c: "The `endpoints` block with `localhost:4566`"
+      d: "The `skip_metadata_api_check = true` argument"
+    answer: c
+    explanation: |
+      `endpoints` sets the address for each service. `region` names a region, `s3_use_path_style` changes the shape of the address, and the skip line stops one lookup at start.
+    related_item: start_localstack
+
+  - id: stage6_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You applied a bucket, then restarted LocalStack. You changed no code. What does `terraform plan` show?"
+    options:
+      a: "`No changes`, because the state still has the bucket"
+      b: "The bucket will be created"
+      c: "The bucket will be destroyed"
+      d: "An error that the state file is broken"
+    answer: b
+    explanation: |
+      Plan reads the real bucket. It is gone, so Terraform wants to create it again. `terraform apply` puts it back.
+    related_item: localstack
+
+  - id: stage6_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A file is at `s3://homestay-lake/gold/daily.csv`. What is `gold/daily.csv`?"
+    options:
+      a: "The bucket"
+      b: "A folder"
+      c: "The arn"
+      d: "The key"
+    answer: d
+    explanation: |
+      `homestay-lake` is the bucket. The rest is the key of the object. `gold/` is a prefix, the start of the key. S3 has no real folders.
+    related_item: first_bucket
+
+  - id: stage6_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Versioning is on. A colleague uploads a wrong file over `bronze/bookings/2020-01.csv`. What happens to the old file?"
+    options:
+      a: "It is kept as an older version"
+      b: "It is deleted for good"
+      c: "It moves to a second bucket"
+      d: "It stays current and the upload fails"
+    answer: a
+    explanation: |
+      The new upload becomes the current version. The old one is kept and can be brought back. On real AWS you pay for the space it takes.
+    related_item: secure_the_bucket
+
+  - id: stage6_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`aws_s3_object` has `source` but no `etag`. You edit the file and run `terraform plan`. It says `No changes`. Why?"
+    options:
+      a: "Versioning hides the new content"
+      b: "Files are only read on `terraform init`"
+      c: "Nothing that Terraform compares has changed"
+      d: "S3 objects can never be updated by Terraform"
+    answer: c
+    explanation: |
+      The path in `source` is the same as before. With `etag = filemd5(...)` a fingerprint of the content is part of the code, so an edit changes the plan.
+    related_item: upload_the_data
+
+  - id: stage6_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The folder `data/` holds `jan.csv`, `feb.csv` and `notes.txt`. What does `fileset(\"data\", \"*.csv\")` return?"
+    options:
+      a: "`data/jan.csv` and `data/feb.csv`"
+      b: "`jan.csv` and `feb.csv`"
+      c: "All three file names"
+      d: "The content of the two CSV files"
+    answer: b
+    explanation: |
+      `fileset` returns the names that match the pattern, relative to the folder. That is why `source` needs `data/` in front of `each.value`.
+    related_item: upload_the_data
+
+  - id: stage6_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: |
+      You changed one argument of an applied bucket. The plan shows:
+
+      ```
+        # aws_s3_bucket.demo must be replaced
+      -/+ resource "aws_s3_bucket" "demo" {
+      ```
+
+      What did you change?
+    options:
+      a: "A tag"
+      b: "An output that reads its arn"
+      c: "The versioning status"
+      d: "The bucket name"
+    answer: d
+    explanation: |
+      A bucket cannot be renamed, so Terraform destroys it and makes a new one. A tag changes in place, shown with `~`. Versioning is a separate resource.
+    related_item: first_bucket

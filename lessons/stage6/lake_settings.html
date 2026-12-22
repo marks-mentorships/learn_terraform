@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Settings and files of a data lake</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Settings and files of a data lake</h1>
+<p>A bucket is made with one short resource. A safe bucket needs more. Then it needs files.</p>
+<h2>Settings are resources of their own</h2>
+<p>The AWS provider does not put every setting inside <code>aws_s3_bucket</code>. Most settings are separate resources that name the bucket with <code>bucket = aws_s3_bucket.demo.id</code>. The reference also tells Terraform to create the bucket first.</p>
+<p><img alt="A bucket with three layers. bronze holds bookings_2020-03.csv, with an older version of the same file behind it, kept by versioning. silver holds a cleaned file and gold a daily file. A lock on the side is the public access block with four switches, all on." src="../../images/stage6/lake_settings/01_a_bucket_with_three_layers.png" /></p>
+<h2>Versioning</h2>
+<p>Without versioning, a new upload replaces the old file. It is gone. With <strong>versioning</strong>, S3 keeps the older versions, so an overwritten or deleted object can come back.</p>
+<pre><code class="language-hcl">resource &quot;aws_s3_bucket_versioning&quot; &quot;demo&quot; {
+  bucket = aws_s3_bucket.demo.id
+
+  versioning_configuration {
+    status = &quot;Enabled&quot;
+  }
+}
+</code></pre>
+<p>Old versions take space. On real AWS you pay for each one.</p>
+<h2>Public access block</h2>
+<p>The <strong>public access block</strong> stops anyone on the internet from reading your bucket. It is the resource <code>aws_s3_bucket_public_access_block</code>, with four switches:</p>
+<table>
+<thead>
+<tr>
+<th>Switch</th>
+<th>When <code>true</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>block_public_acls</code></td>
+<td>Refuses new public permissions on a bucket or object.</td>
+</tr>
+<tr>
+<td><code>ignore_public_acls</code></td>
+<td>Ignores public permissions that already exist.</td>
+</tr>
+<tr>
+<td><code>block_public_policy</code></td>
+<td>Refuses a new bucket policy that opens the bucket to everyone.</td>
+</tr>
+<tr>
+<td><code>restrict_public_buckets</code></td>
+<td>Limits a bucket that has a public policy to its own account.</td>
+</tr>
+</tbody>
+</table>
+<p>AWS turns all four on for new buckets since April 2023, and LocalStack does too. Write them down anyway. Then they are visible in the code, and a plan shows it when someone turns one off.</p>
+<h2>Layers</h2>
+<p>A data lake often has three layers, written as the start of each key:</p>
+<ul>
+<li><code>bronze/</code>: the data as it arrived.</li>
+<li><code>silver/</code>: cleaned data.</li>
+<li><code>gold/</code>: data ready for reports.</li>
+</ul>
+<h2>Upload a file</h2>
+<p><code>aws_s3_object</code> is one object. This example has a small file, <code>config/fees.csv</code>:</p>
+<pre><code>district,fee_percent
+Hoan Kiem,12
+Tay Ho,10
+</code></pre>
+<pre><code class="language-hcl">resource &quot;aws_s3_object&quot; &quot;fees&quot; {
+  bucket = aws_s3_bucket.demo.id
+  key    = &quot;bronze/config/fees.csv&quot;
+  source = &quot;config/fees.csv&quot;
+  etag   = filemd5(&quot;config/fees.csv&quot;)
+}
+</code></pre>
+<ul>
+<li><code>key</code> is the name in the bucket. <code>source</code> is the file on your computer.</li>
+<li><code>filemd5(...)</code> computes a short fingerprint of the file&rsquo;s content. <code>etag</code> stores it.</li>
+</ul>
+<p>Now add one line, <code>Ba Dinh,11</code>, to the file and run <code>terraform plan</code>:</p>
+<pre><code>  # aws_s3_object.fees will be updated in-place
+  ~ resource &quot;aws_s3_object&quot; &quot;fees&quot; {
+      ~ etag                                  = &quot;059361f68768b5dd52c8724bf73602b3&quot; -&gt; &quot;c0fc170aff114b9cc92f2868a481148e&quot;
+        id                                    = &quot;homestay-demo/bronze/config/fees.csv&quot;
+        tags                                  = {}
+      ~ version_id                            = &quot;AaKeAjpKedi9dpUwpIioOzSD1icCHai8&quot; -&gt; (known after apply)
+        # (28 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+</code></pre>
+<p><code>~</code> means an update in place. After <code>terraform apply</code>, LocalStack holds both versions of the object, because versioning is on:</p>
+<pre><code class="language-bash">docker exec tf-localstack awslocal s3api list-object-versions --bucket homestay-demo --query 'Versions[].[Key,IsLatest,Size]' --output text
+</code></pre>
+<pre><code>bronze/config/fees.csv  True    55
+bronze/config/fees.csv  False   44
+</code></pre>
+<p><strong>Without <code>etag</code>, Terraform does not see that the content changed.</strong> The path in <code>source</code> is the same, so the plan says <code>No changes</code>. The bucket keeps the old file.</p>
+<h2>Many files</h2>
+<p><code>fileset(folder, pattern)</code> returns the names of the files that match:</p>
+<pre><code class="language-bash">echo 'fileset(&quot;config&quot;, &quot;*.csv&quot;)' | terraform console
+</code></pre>
+<pre><code>toset([
+  &quot;fees.csv&quot;,
+])
+</code></pre>
+<p>The folder also held <code>readme.txt</code>. The pattern <code>*.csv</code> left it out. The result is a set, so <code>for_each</code> can use it. Then <code>each.value</code> is one file name. The names have no folder in front, so you write the folder yourself: <code>"config/${each.value}"</code>.</p>
+<h2>Which files belong in Terraform</h2>
+<p>Terraform suits small files that rarely change: settings, lookup tables. New data that arrives every day is the job of a pipeline. Terraform creates the bucket, the pipeline fills it.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Leaving out <code>etag</code>, then wondering why the bucket has the old file.</li>
+<li>Writing the bucket name as text in the settings resources. Use <code>aws_s3_bucket.demo.id</code>.</li>
+<li>A pattern of <code>*</code>, which also uploads notes and other files that are not data.</li>
+<li>Changing the <code>bucket</code> argument of an existing bucket. The plan says <code>-/+</code>: the bucket is destroyed and a new one is made.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
