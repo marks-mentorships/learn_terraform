@@ -1,6 +1,6 @@
 # Modules: your own building blocks
 
-Tuan needs a folder for bookings. An needs one for daily revenue. You could copy the same blocks twice. A **module** lets you write them once and use them again.
+An needs a folder for bookings. Tuan needs one for daily revenue. You could copy the same blocks twice. A **module** lets you write them once and use them again.
 
 ## Every folder is a module
 
@@ -20,14 +20,14 @@ greet/                  the root module: you run Terraform here
 A `module` block **calls** a child module:
 
 ```
-module "bookings" {
+module "listings" {
   source = "./modules/dataset"
-  name   = "bookings"
-  owner  = "An"
+  name   = "listings"
+  owner  = "Hoa"
 }
 ```
 
-- `"bookings"` is the label. You choose it. A module block has one label, not two.
+- `"listings"` is the label. You choose it. A module block has one label, not two.
 - `source` says where the module is. A local path starts with `./` or `../`.
 - Every other argument here is a variable of the child module. A variable without a default must be set. A variable with a default may be left out.
 
@@ -37,20 +37,7 @@ One module can be called many times. Each call has its own label, its own values
 
 ## Only outputs come out
 
-The root module cannot see inside a child module. It can read the child's outputs, as `module.NAME.OUTPUT`, for example `module.bookings.path`.
-
-If you try to reach a resource inside, `terraform validate` refuses:
-
-```
-Error: Unsupported attribute
-
-  on x.tf line 2, in output "x":
-   2:   value = module.greeting["hoa"].local_file.hello.id
-    ├────────────────
-    │ module.greeting["hoa"] is a object
-
-This object does not have an attribute named "local_file".
-```
+The root module cannot see inside a child module. It can read the child's outputs, as `module.NAME.OUTPUT`, for example `module.listings.path`.
 
 So the way in is variables, and the way out is outputs.
 
@@ -108,6 +95,23 @@ output "files" {
 }
 ```
 
+## Join lines into one text
+
+`join` glues the elements of a list into one text. The first argument goes between the elements. With `""`, nothing goes between them. Try it in `terraform console`:
+
+```
+> join("", ["a\n", "b\n"])
+<<EOT
+a
+b
+
+EOT
+```
+
+`<<EOT ... EOT` is how Terraform shows a text with several lines. `join` also takes more than one list and glues them all.
+
+## Look at the result
+
 `module.greeting` now holds one object for each key. The `for` expression takes the output `file` from each of them.
 
 ```bash
@@ -138,6 +142,27 @@ files = [
   "out/hello_bao.txt",
   "out/hello_hoa.txt",
 ]
+```
+
+You cannot reach past the output. An `x.tf` with this output:
+
+```
+output "x" {
+  value = module.greeting["hoa"].local_file.hello.id
+}
+```
+
+makes `terraform validate` refuse:
+
+```
+Error: Unsupported attribute
+
+  on x.tf line 2, in output "x":
+   2:   value = module.greeting["hoa"].local_file.hello.id
+    ├────────────────
+    │ module.greeting["hoa"] is a object
+
+This object does not have an attribute named "local_file".
 ```
 
 ## Addresses inside a module

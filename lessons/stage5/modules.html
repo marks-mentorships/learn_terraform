@@ -12,7 +12,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </head>
 <body>
 <h1>Modules: your own building blocks</h1>
-<p>Tuan needs a folder for bookings. An needs one for daily revenue. You could copy the same blocks twice. A <strong>module</strong> lets you write them once and use them again.</p>
+<p>An needs a folder for bookings. Tuan needs one for daily revenue. You could copy the same blocks twice. A <strong>module</strong> lets you write them once and use them again.</p>
 <h2>Every folder is a module</h2>
 <p>A <strong>module</strong> is a folder of <code>.tf</code> files that is used as one building block. You have written modules since your first exercise. The folder where you run Terraform is the <strong>root module</strong>. A module that another module uses is a <strong>child module</strong>.</p>
 <pre><code>greet/                  the root module: you run Terraform here
@@ -24,31 +24,21 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </code></pre>
 <h2>Calling a module</h2>
 <p>A <code>module</code> block <strong>calls</strong> a child module:</p>
-<pre><code>module &quot;bookings&quot; {
+<pre><code>module &quot;listings&quot; {
   source = &quot;./modules/dataset&quot;
-  name   = &quot;bookings&quot;
-  owner  = &quot;An&quot;
+  name   = &quot;listings&quot;
+  owner  = &quot;Hoa&quot;
 }
 </code></pre>
 <ul>
-<li><code>"bookings"</code> is the label. You choose it. A module block has one label, not two.</li>
+<li><code>"listings"</code> is the label. You choose it. A module block has one label, not two.</li>
 <li><code>source</code> says where the module is. A local path starts with <code>./</code> or <code>../</code>.</li>
 <li>Every other argument here is a variable of the child module. A variable without a default must be set. A variable with a default may be left out.</li>
 </ul>
 <p>One module can be called many times. Each call has its own label, its own values and its own resources.</p>
 <p><img alt="The root module calls modules/dataset twice. bookings gets name, owner An and the default layer bronze, and gives back lake/bronze/bookings. daily_revenue gets name, owner Tuan and layer gold, and gives back lake/gold/daily_revenue." src="../../images/stage5/modules/01_one_module_used_twice.png" /></p>
 <h2>Only outputs come out</h2>
-<p>The root module cannot see inside a child module. It can read the child&rsquo;s outputs, as <code>module.NAME.OUTPUT</code>, for example <code>module.bookings.path</code>.</p>
-<p>If you try to reach a resource inside, <code>terraform validate</code> refuses:</p>
-<pre><code>Error: Unsupported attribute
-
-  on x.tf line 2, in output &quot;x&quot;:
-   2:   value = module.greeting[&quot;hoa&quot;].local_file.hello.id
-    ├────────────────
-    │ module.greeting[&quot;hoa&quot;] is a object
-
-This object does not have an attribute named &quot;local_file&quot;.
-</code></pre>
+<p>The root module cannot see inside a child module. It can read the child&rsquo;s outputs, as <code>module.NAME.OUTPUT</code>, for example <code>module.listings.path</code>.</p>
 <p>So the way in is variables, and the way out is outputs.</p>
 <h2>Run init again</h2>
 <p><code>terraform init</code> records where each module is. After you add a new call, Terraform does not know the module yet:</p>
@@ -90,6 +80,17 @@ output &quot;files&quot; {
   value = [for g in module.greeting : g.file]
 }
 </code></pre>
+<h2>Join lines into one text</h2>
+<p><code>join</code> glues the elements of a list into one text. The first argument goes between the elements. With <code>""</code>, nothing goes between them. Try it in <code>terraform console</code>:</p>
+<pre><code>&gt; join(&quot;&quot;, [&quot;a\n&quot;, &quot;b\n&quot;])
+&lt;&lt;EOT
+a
+b
+
+EOT
+</code></pre>
+<p><code>&lt;&lt;EOT ... EOT</code> is how Terraform shows a text with several lines. <code>join</code> also takes more than one list and glues them all.</p>
+<h2>Look at the result</h2>
 <p><code>module.greeting</code> now holds one object for each key. The <code>for</code> expression takes the output <code>file</code> from each of them.</p>
 <pre><code class="language-bash">terraform init
 </code></pre>
@@ -112,6 +113,21 @@ files = [
   &quot;out/hello_bao.txt&quot;,
   &quot;out/hello_hoa.txt&quot;,
 ]
+</code></pre>
+<p>You cannot reach past the output. An <code>x.tf</code> with this output:</p>
+<pre><code>output &quot;x&quot; {
+  value = module.greeting[&quot;hoa&quot;].local_file.hello.id
+}
+</code></pre>
+<p>makes <code>terraform validate</code> refuse:</p>
+<pre><code>Error: Unsupported attribute
+
+  on x.tf line 2, in output &quot;x&quot;:
+   2:   value = module.greeting[&quot;hoa&quot;].local_file.hello.id
+    ├────────────────
+    │ module.greeting[&quot;hoa&quot;] is a object
+
+This object does not have an attribute named &quot;local_file&quot;.
 </code></pre>
 <h2>Addresses inside a module</h2>
 <pre><code class="language-bash">terraform state list
