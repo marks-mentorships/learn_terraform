@@ -88,7 +88,7 @@ No AWS account, no AWS CLI, no `psql` and no Graphviz.
 | `setup/compose.yaml` | LocalStack. |
 | `.providers/` | The provider cache, ignored by git. |
 | `data/make_data.py`, `data/*.csv` | The bookings files and their generator. |
-| `cli/main.py`, `pyproject.toml`, `uv.lock` | The course command, on learn_engine v0.1.1. |
+| `cli/main.py`, `pyproject.toml`, `uv.lock` | The course command, on learn_engine v0.1.2. |
 | `build_lessons.py` | Builds `lessons/**/*.md` to HTML. |
 | `drawings/render.mjs`, `drawings/src/` | Renders the drawings to `images/`. |
 | `tests/` | See "Tests". |

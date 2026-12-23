@@ -102,7 +102,7 @@ terraform apply
 | `l` | Open the lesson in your browser |
 | `v` | Check your work |
 | `h` | Show all the hints. The last one gives the solution, so try first |
-| `n` | Next item. An exercise must pass first. This also marks the item as done in `terraform-learn list` |
+| `n` | Next item. An exercise must pass first. `terraform-learn list` shows an exercise as done once it passes, and a lesson once you press `n` |
 | `p` | Previous item |
 | `s` | Skip an exercise you already know |
 | `c` | Open the full curriculum |
@@ -110,7 +110,7 @@ terraform apply
 | `r` | Start over from the first item |
 | `q` | Quit |
 
-A quiz follows each stage. Type the letter of your answer, then press Enter. To get a stage's quiz again, go to the last item of the stage with `p` and press `n`.
+A quiz follows each stage. Type the letter of your answer, then press Enter. To get a stage's quiz again, run `terraform-learn quiz --stage 2`, with the number from the stage's title (the first stage is 0).
 
 From Stage 6 on you need LocalStack. Start it like this:
 
