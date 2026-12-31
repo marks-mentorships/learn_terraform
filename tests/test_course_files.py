@@ -12,6 +12,8 @@ from learn_engine import Course
 from build_lessons import render
 from verifier.terraform import RULES
 
+from test_tutor_skill import test_the_two_copies_are_identical  # noqa: F401  CI runs only this file
+
 ROOT = Path(__file__).resolve().parent.parent
 ITEMS = [item for stage in yaml.safe_load((ROOT / "curriculum.yaml").read_text())["stages"] for item in stage["items"]]
 EXERCISES = [item for item in ITEMS if item["type"] == "exercise"]
